@@ -105,6 +105,9 @@ func evalMeshVPN(f meshFacts, allow []string) (r check.Result, found []string) {
 			p.add(ts.Severity == check.High, ts.SummaryParts, firstPart(ts.FixParts))
 			found = append(found, "tailscale")
 		default: // could not read Tailscale's settings: say why
+			if len(ts.SummaryParts) == 0 && ts.Summary != "" { // a plain error: keep its text
+				notes = append(notes, msg.P("tailscale.unreadable", "err", ts.Summary))
+			}
 			notes = append(notes, ts.SummaryParts...)
 			unknown = ts.Status == check.Error // running, but gave no answer
 		}

@@ -151,6 +151,11 @@ func TestEvalMeshVPN(t *testing.T) {
 	if r, _ := evalMeshVPN(meshFacts{Tailscale: &tsHung, Tools: ztOpen}, nil); r.Status != check.Warn {
 		t.Errorf("tailscale hung, zerotier open: %+v", r)
 	}
+	// A plain error keeps its text: not just "no mesh VPN found".
+	if r, _ := evalMeshVPN(meshFacts{Tailscale: &tsHung}, nil); r.Status != check.Error ||
+		!strings.Contains(r.Summary, "no answer within 20 seconds") || strings.Contains(r.Summary, "No private-network") {
+		t.Errorf("tailscale hung alone: %+v", r)
+	}
 	// Installed but not running: nothing comes in through it.
 	tsOff := check.SkippedMsg(msg.Of("tailscale.notRunning"))
 	if r, _ := evalMeshVPN(meshFacts{Tailscale: &tsOff}, nil); r.Status != check.Pass || !strings.Contains(r.Summary, "not running") {

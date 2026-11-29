@@ -46,8 +46,8 @@ func tailscale(ctx context.Context) check.Result {
 		}
 	}
 	out, err := sysx.Run(ctx, bin, "debug", "prefs")
-	if sysx.NoAnswer(err) {
-		return check.Errored(err) // running, but its settings could not be read
+	if sysx.NoAnswer(err) { // running, but its settings could not be read
+		return check.Result{Status: check.Error}.WithSummary(msg.Of("tailscale.unreadable", "err", err.Error()))
 	}
 	if err != nil && runtime.GOOS == "linux" && strings.Contains(strings.ToLower(err.Error()), "denied") {
 		return check.SkippedMsg(msg.Of("tailscale.denied", "err", err.Error()))
