@@ -608,7 +608,7 @@ browser's enterprise policy and those built into the browser are not counted.
 | `allow` | `[]` | When not empty, every enabled extension not on it warns (allowlist mode). Same syntax as `block`. |
 | `warn_all_sites` | `false` | Warn on extensions that can read and change every website. |
 | `allow_unpacked` | `[]` | Extensions that may come from outside a store, e.g. your own internal ones. |
-| `allow_all_sites` | `[]` | Extensions that may read and change every website without a warning when `warn_all_sites` is on, e.g. an AI assistant the organisation approved. They are still listed in the evidence. Same syntax as `block`. Needs a client that knows the field; older ones reject it. |
+| `allow_all_sites` | `[]` | Extensions that may read and change every website without a warning when `warn_all_sites` is on, e.g. an AI assistant the organisation approved. They are still listed in the evidence. Same syntax as `block`. Needs BorderCheck v0.5.25 or later: the portal leaves it out of the policy an older client gets, so those machines warn about these extensions as before. |
 
 ### browser-passwords
 
