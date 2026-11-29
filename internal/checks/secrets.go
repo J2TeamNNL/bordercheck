@@ -430,6 +430,8 @@ func (s *secretScanner) scan(r io.Reader, path string, rules []secretRule) []sec
 			if m == nil || (rule.valueGroup > 0 && isPlaceholder(m[rule.valueGroup])) {
 				continue
 			}
+			// lineProd: the keyword is in the finding's own line (its name or
+			// value), not only in its path, so no sample rule sets it aside.
 			lineProd := s.prodRe.MatchString(line)
 			f := secretFinding{path: path, line: n, kind: rule.kind, severe: rule.high,
 				prod: pathProd || lineProd, lineProd: lineProd}

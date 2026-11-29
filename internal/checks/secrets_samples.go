@@ -22,9 +22,9 @@ import (
 // not count toward the check's status, severity, counts or evidence, and is
 // listed in the result's LikelySamples, which is always sent, so IT still sees
 // it. Never set aside: a finding marked [production] by its line or by its
-// path inside the repository (a keyword only in the folders that hold a
-// repository or worktree, such as a branch-named worktree, does not count
-// for git-tracked), anything inside a .git
+// path (except, for git-tracked, a keyword only in the folders of a linked
+// worktree, such as one named after a prod-* branch: see prodOnlyInWorktree),
+// anything inside a .git
 // folder (a repository's own config holds real remote credentials), and, by
 // sample-dir alone, a live-looking provider token.
 //
@@ -82,6 +82,7 @@ type sampleClassifier struct {
 // gitFile is a file's repository and its path there, with /.
 type gitFile struct {
 	gitDir, rel string
+	mainPath    string // in a linked worktree: the same file in the main working tree, shown with ~; else ""
 }
 
 // sampleIndex is one repository's index, read once per run.
@@ -141,7 +142,7 @@ func (c *sampleClassifier) prepare(paths []string) {
 			repos[repo.gitDir] = repo
 		}
 		want[repo.gitDir][filepath.ToSlash(rel)] = true
-		c.located[shown] = gitFile{repo.gitDir, filepath.ToSlash(rel)}
+		c.located[shown] = gitFile{repo.gitDir, filepath.ToSlash(rel), c.worktreeMainPath(repo, rel)}
 	}
 	for gd, repo := range repos {
 		if c.ctx.Err() != nil {
@@ -159,7 +160,7 @@ func (c *sampleClassifier) prepare(paths []string) {
 
 // setAside removes the findings and bundles that look like samples. Findings
 // marked [production] are never set aside, unless the keyword is only in the
-// folders above the repository of an unchanged git-tracked file.
+// folders of the linked worktree holding an unchanged git-tracked file.
 func (c *sampleClassifier) setAside(found []secretFinding, bundles []string) ([]secretFinding, []string) {
 	if c == nil {
 		return found, bundles
@@ -175,7 +176,7 @@ func (c *sampleClassifier) setAside(found []secretFinding, bundles []string) ([]
 		if !f.prod {
 			return c.take(f.path, f.name, f.kind, c.tokens[f.kind])
 		}
-		return !f.lineProd && c.prodAboveRepo(f.path) && c.takeGitTracked(f.path, f.name, f.kind)
+		return !f.lineProd && c.prodOnlyInWorktree(f.path) && c.takeGitTracked(f.path, f.name, f.kind)
 	})
 	bundles = slices.DeleteFunc(bundles, func(b string) bool { return c.take(b, "", bundleKind, false) })
 	return found, bundles
@@ -217,11 +218,30 @@ func (c *sampleClassifier) take(shown, name, kind string, token bool) bool {
 	return false
 }
 
-// prodAboveRepo: the file is in a repository and its path there has no
-// production keyword, so the keyword came from the folders holding it.
-func (c *sampleClassifier) prodAboveRepo(shown string) bool {
+// prodOnlyInWorktree: the file is in a linked worktree and the same file in
+// the main working tree has no production keyword in its path, so the keyword
+// came from the worktree's own folders (a worktree named after a prod-* branch).
+// A normal repository, a submodule or a worktree of a bare repository keeps
+// its whole path: a repository named prod-infra, one under a prod/ folder or
+// a submodule named live-config is production.
+func (c *sampleClassifier) prodOnlyInWorktree(shown string) bool {
 	loc, ok := c.located[shown]
-	return ok && c.prodRe != nil && !c.prodRe.MatchString(loc.rel)
+	return ok && loc.mainPath != "" && c.prodRe != nil && !c.prodRe.MatchString(loc.mainPath)
+}
+
+// worktreeMainPath: for a linked worktree, whose .git file points into
+// <main>/.git/worktrees/<name>, the path of rel in the main working tree,
+// shown with ~ when below the home folder; "" for anything else (a normal
+// repository, a submodule's .git/modules/..., a bare repository's worktree).
+func (c *sampleClassifier) worktreeMainPath(repo gitRepo, rel string) string {
+	if filepath.Base(repo.common) != ".git" || filepath.Dir(repo.gitDir) != filepath.Join(repo.common, "worktrees") {
+		return ""
+	}
+	p := filepath.Join(filepath.Dir(repo.common), rel)
+	if r, err := filepath.Rel(c.home, p); err == nil && within(p, c.home) {
+		return "~/" + filepath.ToSlash(r)
+	}
+	return filepath.ToSlash(p)
 }
 
 // takeGitTracked is take with the git-tracked rule alone.

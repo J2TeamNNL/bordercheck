@@ -225,9 +225,11 @@ func TestSecretsCheckSamplesEndToEnd(t *testing.T) {
 	}
 }
 
-// A production keyword only in the folders holding a repository, such as a
+// A production keyword only in a linked worktree's own folders, such as a
 // worktree named after a prod-* branch, does not keep an unchanged tracked file
-// from being a likely sample; one in the line or inside the repository does.
+// from being a likely sample. One in the line, inside the repository, in the
+// main repository's path, or in a normal repository's or a submodule's folder
+// names does.
 func TestSamplesProdKeywordAboveRepo(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -236,7 +238,9 @@ func TestSamplesProdKeywordAboveRepo(t *testing.T) {
 	t.Setenv("CODEX_HOME", "")
 	dev := "DB_PASSWORD=Tr0ub4dor-x9\n"
 	prodLine := "PROD_DB_PASSWORD=Tr0ub4dor-x9\n"
-	writeRepo(t, filepath.Join(home, "worktrees", "backend-prod-bug-sweep"), "sha1", 2, []idxEntry{
+	// A linked worktree, named after its branch, of a main repository with no keyword.
+	writeRepo(t, filepath.Join(home, "app"), "sha1", 2, nil, nil)
+	writeWorktree(t, filepath.Join(home, "app"), filepath.Join(home, "worktrees", "backend-prod-bug-sweep"), []idxEntry{
 		{name: ".env.dev", content: dev},
 		{name: "deploy/prod/.env", content: dev},
 		{name: ".env.ci", content: prodLine},
@@ -246,6 +250,24 @@ func TestSamplesProdKeywordAboveRepo(t *testing.T) {
 		".env.ci":          prodLine,
 		".env.local":       dev, // untracked
 	})
+	tracked := []idxEntry{{name: ".env.dev", content: dev}}
+	files := map[string]string{".env.dev": dev}
+	// A linked worktree whose main repository's path has the keyword.
+	writeRepo(t, filepath.Join(home, "live-api"), "sha1", 2, nil, nil)
+	writeWorktree(t, filepath.Join(home, "live-api"), filepath.Join(home, "worktrees", "prod-hotfix"), tracked, files)
+	// Normal repositories named for, or kept under a folder named for, production.
+	writeRepo(t, filepath.Join(home, "Code", "prod-infra"), "sha1", 2, tracked, files)
+	writeRepo(t, filepath.Join(home, "prod", "app"), "sha1", 2, tracked, files)
+	// A submodule named live-config: its .git file points into .git/modules.
+	writeRepo(t, filepath.Join(home, "site"), "sha1", 2, nil, nil)
+	gd := filepath.Join(home, "site", ".git", "modules", "live-config")
+	must(t, os.MkdirAll(gd, 0o700))
+	must(t, os.WriteFile(filepath.Join(gd, "index"), buildIndex(2, "sha1", tracked), 0o600))
+	sub := filepath.Join(home, "site", "live-config")
+	must(t, os.MkdirAll(sub, 0o700))
+	must(t, os.WriteFile(filepath.Join(sub, ".git"), []byte("gitdir: ../.git/modules/live-config\n"), 0o600))
+	must(t, os.WriteFile(filepath.Join(sub, ".env.dev"), []byte(dev), 0o600))
+
 	p := policy.Default().Checks.Secrets
 	p.Locations = policy.SecretLocations{}
 	r := secrets(p, Local{})(t.Context())
@@ -257,12 +279,34 @@ func TestSamplesProdKeywordAboveRepo(t *testing.T) {
 		t.Errorf("likely samples: %v", samples)
 	}
 	left := strings.Join(r.Evidence, "\n")
-	for _, f := range []string{"deploy/prod/.env", ".env.ci", ".env.local"} {
-		if !strings.Contains(left, "backend-prod-bug-sweep/"+f) {
+	for _, f := range []string{
+		"worktrees/backend-prod-bug-sweep/deploy/prod/.env", "worktrees/backend-prod-bug-sweep/.env.ci",
+		"worktrees/backend-prod-bug-sweep/.env.local", "worktrees/prod-hotfix/.env.dev",
+		"Code/prod-infra/.env.dev", "prod/app/.env.dev", "site/live-config/.env.dev",
+	} {
+		if !strings.Contains(left, f) {
 			t.Errorf("%s should still be reported: %v", f, r.Evidence)
 		}
 	}
 	if r.Status != check.Fail {
 		t.Errorf("status %s", r.Status)
+	}
+}
+
+// writeWorktree makes wt a linked worktree of the repository at main, as git
+// worktree add does: wt/.git points at main/.git/worktrees/<name>, which holds
+// wt's index and a commondir back to main/.git.
+func writeWorktree(t *testing.T, main, wt string, entries []idxEntry, files map[string]string) {
+	t.Helper()
+	gd := filepath.Join(main, ".git", "worktrees", filepath.Base(wt))
+	must(t, os.MkdirAll(gd, 0o700))
+	must(t, os.WriteFile(filepath.Join(gd, "index"), buildIndex(2, "sha1", entries), 0o600))
+	must(t, os.WriteFile(filepath.Join(gd, "commondir"), []byte("../..\n"), 0o600))
+	must(t, os.MkdirAll(wt, 0o700))
+	must(t, os.WriteFile(filepath.Join(wt, ".git"), []byte("gitdir: "+gd+"\n"), 0o600))
+	for rel, content := range files {
+		p := filepath.Join(wt, filepath.FromSlash(rel))
+		must(t, os.MkdirAll(filepath.Dir(p), 0o700))
+		must(t, os.WriteFile(p, []byte(content), 0o600))
 	}
 }
