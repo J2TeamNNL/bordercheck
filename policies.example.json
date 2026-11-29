@@ -68,7 +68,8 @@
         "Dropbox",
         "Spotify",
         "tailscaled",
-        "IPNExtension"
+        "IPNExtension",
+        "logioptionsplus_agent"
       ]
     },
     "mesh-vpn": {
@@ -165,6 +166,7 @@
     "ai-agents": {
       "tokens": true,
       "guardrails": true,
+      "instructions": false,
       "extra_paths": [],
       "ignore_paths": [],
       "user_ignore": true
@@ -192,7 +194,8 @@
       "block": [],
       "allow": [],
       "warn_all_sites": false,
-      "allow_unpacked": []
+      "allow_unpacked": [],
+      "allow_all_sites": []
     },
     "browser-passwords": {
       "allow_browsers": [],

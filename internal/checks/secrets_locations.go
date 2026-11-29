@@ -163,8 +163,11 @@ func (s *secretScanner) scanLocations(home, goos string, on policy.SecretLocatio
 // fromHit turns a hit into a finding, dropping placeholders and keeping at
 // most the last 4 characters of a provider token.
 func (s *secretScanner) fromHit(shown string, h credHit) secretFinding {
+	// lineProd: the keyword is in the finding's own name, not only in its
+	// path, so no sample rule sets it aside.
+	nameProd := s.prodRe.MatchString(h.name)
 	f := secretFinding{path: shown, line: h.line, kind: h.kind, name: safeName(h.name), severe: h.severe,
-		prod: s.prodRe.MatchString(shown) || s.prodRe.MatchString(h.name)}
+		prod: s.prodRe.MatchString(shown) || nameProd, lineProd: nameProd}
 	if s.showTail && len(h.value) >= 20 {
 		for _, r := range s.rules {
 			if m := r.re.FindString(h.value); r.showTail && m != "" && len(m) >= 20 {

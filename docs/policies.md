@@ -269,7 +269,7 @@ also shows ports held by system services on macOS.
 |---|---|---|
 | `allow` | `[{"process": "rapportd"}]` | Rules `{"process": "<name>", "port": "<port>"}` that may listen beyond localhost. `process` is required and compared without case; without `port`, any port. `rapportd` is Apple Handoff/Continuity. |
 
-| `info_only` | `["ControlCenter", "DropboxFileProvider", "Dropbox", "Spotify", "tailscaled", "IPNExtension"]` | Process names (compared without case) whose open ports are **listed for information, not as a problem**, when nothing else is exposed: AirPlay Receiver (`ControlCenter`), Dropbox LAN sync, Spotify Connect, the Tailscale daemon (`tailscaled`, or `IPNExtension` with the Mac app; reachable from the tailnet only; the `mesh-vpn` check looks at it). On Windows the ports Windows itself keeps open on every PC are treated the same way without being listed here: the RPC endpoint mapper (135) and the dynamic RPC ports of `lsass`, `wininit`, `services`, `spoolsv` and `svchost`, SMB (139, 445), Delivery Optimization (7680) and device discovery (5040, 5357); RDP and WinRM are not among them (see `remote-access`). The check then passes and its evidence names them. They are well-known services, low risk on an up-to-date system, though reachable by anyone on the same network (AirPlay Receiver has had remotely exploitable bugs, fixed in system updates). With any other port exposed the check warns as usual and lists them all. `[]` makes each of them a finding again. |
+| `info_only` | `["ControlCenter", "DropboxFileProvider", "Dropbox", "Spotify", "tailscaled", "IPNExtension", "logioptionsplus_agent"]` | Process names (compared without case) whose open ports are **listed for information, not as a problem**, when nothing else is exposed: AirPlay Receiver (`ControlCenter`), Dropbox LAN sync, Spotify Connect, the Tailscale daemon (`tailscaled`, or `IPNExtension` with the Mac app; reachable from the tailnet only; the `mesh-vpn` check looks at it), Logitech Options+ (`logioptionsplus_agent`, for Logi Flow between computers on the same network). On Windows the ports Windows itself keeps open on every PC are treated the same way without being listed here: the RPC endpoint mapper (135) and the dynamic RPC ports of `lsass`, `wininit`, `services`, `spoolsv` and `svchost`, SMB (139, 445), Delivery Optimization (7680) and device discovery (5040, 5357); RDP and WinRM are not among them (see `remote-access`). The check then passes and its evidence names them. They are well-known services, low risk on an up-to-date system, though reachable by anyone on the same network (AirPlay Receiver has had remotely exploitable bugs, fixed in system updates). With any other port exposed the check warns as usual and lists them all. `[]` makes each of them a finding again. |
 
 Example: `"allow": [{"process": "rapportd"}, {"process": "ControlCenter", "port": "7000"}]` (AirPlay Receiver).
 
@@ -338,7 +338,7 @@ private key, matches a `high` extra pattern, or is marked production. Values are
 |---|---|---|
 | `extra_files` | `[]` | More files to scan. |
 | `ignore_paths` | `[]` | Globs of findings to leave out, e.g. `"~/**/test-fixtures/**"`. |
-| `production_keywords` | `["prod", "production", "live"]` | A finding whose file path or line contains one of these as a word (any case) is marked `[production]` and fails. Must not be empty. |
+| `production_keywords` | `["prod", "production", "live"]` | A finding whose file path or line contains one of these as a word (any case) is marked `[production]` and fails. Must not be empty. In a linked git worktree (such as one named after a `prod-…` branch) the worktree's own folders do not count for `git-tracked` (`sample_rules`): the path is judged as the same file in the main repository's folder. A normal repository or submodule's folder names always count. |
 | `show_tail` | `true` | Show the last 4 characters of long provider tokens (OpenAI, GitHub, AWS…), as their own dashboards do, so people can tell which key it is. Passwords never show anything. |
 | `walk_depth` | `5` | How many folders below home are searched for `.env` and key files, 0–20. Files and folders kept only in iCloud Drive or another cloud provider (placeholders, not on this disk) are not read, since reading one downloads it; apps, media libraries and disk-image bundles are skipped. |
 | `extra_patterns` | `[]` | Your own token formats: `{"kind": "Sample token", "regex": "\\bsample_[A-Za-z0-9]{32}\\b", "high": true, "show_tail": true}`. `kind` and a valid Go regular expression are required; `high` makes a match fail; `show_tail` is safe only for long random tokens. They are tried before the built-in rules. |
@@ -494,6 +494,7 @@ Continue and Zed, at the paths each vendor documents (on Linux and Windows only 
 |---|---|---|
 | `tokens` | `true` | Plain-text tokens and API keys in MCP / agent configs. Uses the `secrets` patterns, including `extra_patterns`. |
 | `guardrails` | `true` | Settings that skip approvals or the sandbox. |
+| `instructions` | `false` | `true`: warns (low) when [touchenv](https://github.com/ptrinh/touch-env) is installed and Claude Code or Codex is set up (its config folder exists) but none of its global instruction files has a secrets rule: Claude Code `~/.claude/CLAUDE.md`, `~/.claude/rules/*.md` (or the same under `$CLAUDE_CONFIG_DIR`) and the managed CLAUDE.md (`/Library/Application Support/ClaudeCode/CLAUDE.md` on macOS, `/etc/claude-code/CLAUDE.md` on Linux, `C:\Program Files\ClaudeCode\CLAUDE.md` on Windows); Codex `~/.codex/AGENTS.override.md`, or `AGENTS.md` when there is no override (or under `$CODEX_HOME`). A file has the rule when it mentions `touchenv` in any case; links are followed, `@` imports are not. Without touchenv on the machine (so on Linux) nothing is reported. The evidence names the agent and the files checked, never their content. The fix suggests the rule: `touchenv run --intent "REASON" NAME -- COMMAND`. Cannot be ignored with `bordercheck ignore`, like guardrails. Needs BorderCheck v0.5.25 or later; the portal leaves the field out of the policy older clients get. |
 | `extra_paths` | `[]` | More config files to scan for tokens. |
 | `ignore_paths` | `[]` | Globs of files to leave out. |
 | `user_ignore` | `true` | Let the person at the machine mark a plain-text token as not sensitive (`bordercheck ignore ~/.claude.json -name Authorization -reason "…"`, [how](install.md#secrets-that-are-not-sensitive)); it stops counting but every report lists it with the reason. Guardrail findings cannot be ignored; a token marked production can, and is listed for IT as production. `false` turns it off for this check. Needs a client that knows the field, like `secrets.user_ignore`. |
@@ -617,7 +618,7 @@ browser's enterprise policy and those built into the browser are not counted.
 | On `block` (even when disabled) | fail, high |
 | Not on `allow`, when `allow` is set | warn, medium |
 | From outside a store: loaded unpacked or with `--load-extension`, installed from a file, put in place by another program with a non-store update URL; in Firefox loaded temporarily, unsigned or sideloaded; in an editor installed from a VSIX file | warn, medium |
-| Can read and change every website (`<all_urls>`, `*://*/*`…) | counted in the summary; warn, medium with `warn_all_sites` |
+| Can read and change every website (`<all_urls>`, `*://*/*`…) | counted in the summary; warn, medium with `warn_all_sites` unless on `allow_all_sites` |
 
 | Field | Default | |
 |---|---|---|
@@ -627,6 +628,7 @@ browser's enterprise policy and those built into the browser are not counted.
 | `allow` | `[]` | When not empty, every enabled extension not on it warns (allowlist mode). Same syntax as `block`. |
 | `warn_all_sites` | `false` | Warn on extensions that can read and change every website. |
 | `allow_unpacked` | `[]` | Extensions that may come from outside a store, e.g. your own internal ones. |
+| `allow_all_sites` | `[]` | Extensions that may read and change every website without a warning when `warn_all_sites` is on, e.g. an AI assistant the organisation approved. They are still listed in the evidence. Same syntax as `block`. Needs BorderCheck v0.5.25 or later: the portal leaves it out of the policy an older client gets, so those machines warn about these extensions as before. |
 
 ### browser-passwords
 

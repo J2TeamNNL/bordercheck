@@ -300,10 +300,12 @@ type Tunnels struct {
 // AIAgents judges AI coding-agent and MCP config files.
 type AIAgents struct {
 	Common
-	Tokens      bool     `json:"tokens"`       // plain-text tokens and API keys in MCP / agent configs
-	Guardrails  bool     `json:"guardrails"`   // agents set to skip approvals or run unsandboxed
-	ExtraPaths  []string `json:"extra_paths"`  // more config files to scan for tokens, ~ allowed
-	IgnorePaths []string `json:"ignore_paths"` // globs on the shown path
+	Tokens     bool `json:"tokens"`     // plain-text tokens and API keys in MCP / agent configs
+	Guardrails bool `json:"guardrails"` // agents set to skip approvals or run unsandboxed
+	// Instructions: Claude Code / Codex global instructions name touchenv for secrets.
+	Instructions bool     `json:"instructions"`
+	ExtraPaths   []string `json:"extra_paths"`  // more config files to scan for tokens, ~ allowed
+	IgnorePaths  []string `json:"ignore_paths"` // globs on the shown path
 	// UserIgnore lets the person at the machine mark a plain-text token as not
 	// sensitive (bordercheck ignore); still listed in reports. Guardrails cannot be.
 	UserIgnore bool `json:"user_ignore"`
@@ -483,7 +485,7 @@ func Default() Policy {
 			Firewall: Firewall{RequireStealth: ptr(true), SuggestOutbound: true},
 			Listeners: Listeners{Allow: []ListenerRule{
 				{Process: "rapportd"}, // Apple Handoff/Continuity
-			}, InfoOnly: []string{"ControlCenter", "DropboxFileProvider", "Dropbox", "Spotify", "tailscaled", "IPNExtension"}},
+			}, InfoOnly: []string{"ControlCenter", "DropboxFileProvider", "Dropbox", "Spotify", "tailscaled", "IPNExtension", "logioptionsplus_agent"}},
 			Docker: Docker{AllowContainers: []string{}, AllowMounts: []string{}},
 			Secrets: Secrets{
 				ExtraFiles:         []string{},
@@ -521,7 +523,7 @@ func Default() Policy {
 				LSM: true},
 			Sharing: Sharing{Allow: []string{}},
 			Extensions: Extensions{Browsers: true, Editors: true, Block: []string{}, Allow: []string{},
-				AllowUnpacked: []string{}},
+				AllowUnpacked: []string{}, AllowAllSites: []string{}},
 			BrowserPasswords: BrowserPasswords{AllowBrowsers: []string{}, PassBelow: 10, MediumAbove: 20},
 			TrustStore: TrustStore{CAs: true, Proxies: true, AllowCAs: []string{}, AllowProxies: []string{},
 				CASeverity: check.Medium},
