@@ -17,6 +17,7 @@ import (
 	"github.com/ptrinh/bordercheck/internal/check"
 	"github.com/ptrinh/bordercheck/internal/msg"
 	"github.com/ptrinh/bordercheck/internal/policy"
+	"github.com/ptrinh/bordercheck/internal/sysx"
 )
 
 // Config files of AI coding agents, from each vendor's documentation. Only
@@ -176,7 +177,7 @@ func aiAgents(p policy.AIAgents, sp policy.Secrets, local Local) func(context.Co
 		if err != nil {
 			return check.Errored(err)
 		}
-		found = append(found, evalAIInstructions(p.Instructions, readAIInstructions(home, runtime.GOOS))...)
+		found = append(found, aiInstructionFindings(p.Instructions, home, runtime.GOOS)...)
 		return evalAIAgentsWith(found, files, newUserIgnore("ai-agents", local, p.UserIgnore, home))
 	}
 }
@@ -604,12 +605,63 @@ func evalAIAgentsWith(found []aiFinding, files int, u *userIgnore) check.Result 
 type aiInstr struct {
 	agent string
 	dir   func(home, goos string) []string
-	files []string // relative to dir; a pattern matches with filepath.Glob
+	// files are relative to dir; a pattern matches with filepath.Glob, and
+	// "a|b" means the first of them that exists (Codex reads AGENTS.override.md
+	// instead of AGENTS.md when there is one).
+	files []string
+	// managed: instruction files IT installs for every user (absolute paths).
+	managed func(goos string) []string
 }
 
 var aiInstrs = []aiInstr{
-	{agent: "Claude Code", dir: envDirOr("CLAUDE_CONFIG_DIR", ".claude"), files: []string{"CLAUDE.md", "rules/*.md"}},
-	{agent: "Codex", dir: envDirOr("CODEX_HOME", ".codex"), files: []string{"AGENTS.md"}},
+	{agent: "Claude Code", dir: envDirOr("CLAUDE_CONFIG_DIR", ".claude"), files: []string{"CLAUDE.md", "rules/*.md"},
+		managed: func(goos string) []string { return claudeManagedInstr(goos) }},
+	{agent: "Codex", dir: envDirOr("CODEX_HOME", ".codex"), files: []string{"AGENTS.override.md|AGENTS.md"}},
+}
+
+// claudeManagedInstr is Claude Code's managed (enterprise) CLAUDE.md, a var for tests.
+var claudeManagedInstr = func(goos string) []string {
+	switch goos {
+	case "darwin":
+		return []string{"/Library/Application Support/ClaudeCode/CLAUDE.md"}
+	case "windows":
+		return []string{`C:\Program Files\ClaudeCode\CLAUDE.md`}
+	case "linux":
+		return []string{"/etc/claude-code/CLAUDE.md"}
+	}
+	return nil
+}
+
+// touchenvInstalled: the secrets rule is only asked for where touchenv is
+// there to follow it (a var for tests).
+var touchenvInstalled = func(home, goos string) bool {
+	var paths []string
+	switch goos {
+	case "darwin":
+		paths = []string{"/Applications/touchenv.app/Contents/MacOS/touchenv",
+			filepath.Join(home, "Applications", "touchenv.app", "Contents", "MacOS", "touchenv"),
+			"/opt/homebrew/bin/touchenv", "/usr/local/bin/touchenv"}
+	case "windows":
+		for _, env := range []string{"ProgramFiles", "LOCALAPPDATA"} {
+			if d := os.Getenv(env); d != "" {
+				paths = append(paths, filepath.Join(d, "touchenv", "touchenv.exe"))
+			}
+		}
+		paths = append(paths, filepath.Join(home, "AppData", "Local", "Programs", "touchenv", "touchenv.exe"))
+	default:
+		return false
+	}
+	_, ok := sysx.Find("touchenv", paths...)
+	return ok
+}
+
+// aiInstructionFindings: with the policy on and touchenv installed, the
+// agents whose global instructions have no secrets rule.
+func aiInstructionFindings(on bool, home, goos string) []aiFinding {
+	if !on || !touchenvInstalled(home, goos) {
+		return nil
+	}
+	return evalAIInstructions(readAIInstructions(home, goos))
 }
 
 // aiInstrState is what one agent's global instructions say about secrets.
@@ -623,18 +675,31 @@ type aiInstrState struct {
 func readAIInstructions(home, goos string) []aiInstrState {
 	var out []aiInstrState
 	for _, a := range aiInstrs {
+		var managed []string
+		if a.managed != nil {
+			managed = a.managed(goos)
+		}
 		for _, dir := range a.dir(home, goos) {
 			st := aiInstrState{agent: a.agent}
 			if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
 				st.installed = true
 			}
 			for _, rel := range a.files {
-				pattern := filepath.Join(dir, filepath.FromSlash(rel))
-				st.checked = append(st.checked, tildePath(home, pattern))
-				paths, _ := filepath.Glob(pattern)
-				for _, path := range paths {
-					st.rule = st.rule || mentionsTouchenv(path)
+				for _, alt := range strings.Split(rel, "|") {
+					pattern := filepath.Join(dir, filepath.FromSlash(alt))
+					st.checked = append(st.checked, tildePath(home, pattern))
+					paths, _ := filepath.Glob(pattern)
+					for _, path := range paths {
+						st.rule = st.rule || mentionsTouchenv(path)
+					}
+					if len(paths) > 0 {
+						break
+					}
 				}
+			}
+			for _, path := range managed {
+				st.checked = append(st.checked, path)
+				st.rule = st.rule || mentionsTouchenv(path)
 			}
 			out = append(out, st)
 		}
@@ -652,10 +717,7 @@ func mentionsTouchenv(path string) bool {
 	return err == nil && bytes.Contains(bytes.ToLower(data), []byte("touchenv"))
 }
 
-func evalAIInstructions(on bool, states []aiInstrState) []aiFinding {
-	if !on {
-		return nil
-	}
+func evalAIInstructions(states []aiInstrState) []aiFinding {
 	var out []aiFinding
 	for _, s := range states {
 		if s.installed && !s.rule {

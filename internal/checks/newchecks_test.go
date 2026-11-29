@@ -652,14 +652,14 @@ func TestEvalAIInstructions(t *testing.T) {
 	codex := aiInstrState{agent: "Codex", installed: true, rule: true, checked: []string{"~/.codex/AGENTS.md"}}
 	gone := aiInstrState{agent: "Codex", checked: []string{"~/.codex/AGENTS.md"}}
 
-	found := evalAIInstructions(true, []aiInstrState{claude, codex, gone})
+	found := evalAIInstructions([]aiInstrState{claude, codex, gone})
 	if len(found) != 1 || !found[0].instr || found[0].sev != check.Low ||
 		found[0].String() != "~/.claude/CLAUDE.md, ~/.claude/rules/*.md  Claude Code: no secrets rule naming touchenv in its global instructions" {
 		t.Fatalf("absent: %+v", found)
 	}
 	r := evalAIAgents(found, 2)
 	if r.Status != check.Warn || r.Severity != check.Low || len(r.FixParts) != 1 || r.FixParts[0].Key != "ai.instructions.fix" ||
-		!strings.Contains(r.Fix, "touchenv doctor --fix") {
+		!strings.Contains(r.Fix, `touchenv run --intent "REASON" NAME -- COMMAND`) || strings.Contains(r.Fix, "doctor") {
 		t.Errorf("eval: %s %s %q %q", r.Status, r.Severity, r.Summary, r.Fix)
 	}
 	r = evalAIAgents(append(found, aiFinding{path: "~/.claude.json", what: "Claude Code: Token in an HTTP header in plain text",
@@ -668,22 +668,29 @@ func TestEvalAIInstructions(t *testing.T) {
 		t.Errorf("with a token: %s %s %q", r.Status, r.Severity, r.Fix)
 	}
 
-	codex.rule = false
-	if found := evalAIInstructions(true, []aiInstrState{gone, {agent: "Claude Code", installed: true, rule: true}}); found != nil {
+	if found := evalAIInstructions([]aiInstrState{gone, {agent: "Claude Code", installed: true, rule: true}}); found != nil {
 		t.Errorf("present or not installed: %+v", found)
 	}
-	if found := evalAIInstructions(false, []aiInstrState{claude, codex}); found != nil {
-		t.Errorf("policy off: %+v", found)
+	if policy.Default().Checks.AIAgents.Instructions {
+		t.Error("instructions should be off by default")
 	}
-	if !policy.Default().Checks.AIAgents.Instructions {
-		t.Error("instructions should be on by default")
-	}
+}
+
+// fakeAIInstrEnv points the instruction reading at a made-up home: no managed
+// CLAUDE.md unless given, touchenv installed or not.
+func fakeAIInstrEnv(t *testing.T, managed string, touchenv bool) {
+	t.Helper()
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("CODEX_HOME", "")
+	oldManaged, oldTouchenv := claudeManagedInstr, touchenvInstalled
+	t.Cleanup(func() { claudeManagedInstr, touchenvInstalled = oldManaged, oldTouchenv })
+	claudeManagedInstr = func(string) []string { return nonEmpty(managed) }
+	touchenvInstalled = func(string, string) bool { return touchenv }
 }
 
 func TestReadAIInstructions(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", "")
-	t.Setenv("CODEX_HOME", "")
+	fakeAIInstrEnv(t, "", true)
 	writeFile(t, home, ".claude/CLAUDE.md", "# Notes\n", 0o600)
 	writeFile(t, home, ".claude/rules/secrets.md", "Read secrets with TouchEnv run.\n", 0o600)
 	writeFile(t, home, ".codex/config.toml", "", 0o600)
@@ -695,6 +702,19 @@ func TestReadAIInstructions(t *testing.T) {
 	if want := []string{filepath.Join("~", ".claude", "CLAUDE.md"), filepath.Join("~", ".claude", "rules", "*.md")}; !slices.Equal(got[0].checked, want) {
 		t.Errorf("checked: %q, want %q", got[0].checked, want)
 	}
+	if want := []string{filepath.Join("~", ".codex", "AGENTS.override.md"), filepath.Join("~", ".codex", "AGENTS.md")}; !slices.Equal(got[1].checked, want) {
+		t.Errorf("codex checked: %q, want %q", got[1].checked, want)
+	}
+
+	// Codex reads AGENTS.override.md instead of AGENTS.md when there is one.
+	writeFile(t, home, ".codex/AGENTS.md", "Use touchenv.\n", 0o600)
+	if got = readAIInstructions(home, runtime.GOOS); !got[1].rule {
+		t.Errorf("AGENTS.md: %+v", got[1])
+	}
+	writeFile(t, home, ".codex/AGENTS.override.md", "Be brief.\n", 0o600)
+	if got = readAIInstructions(home, runtime.GOOS); got[1].rule || len(got[1].checked) != 1 {
+		t.Errorf("override without the rule: %+v", got[1])
+	}
 
 	other := t.TempDir()
 	writeFile(t, other, "AGENTS.md", "Never copy .env files; use touchenv.\n", 0o600)
@@ -703,5 +723,34 @@ func TestReadAIInstructions(t *testing.T) {
 	got = readAIInstructions(home, runtime.GOOS)
 	if got[0].installed || !got[1].installed || !got[1].rule {
 		t.Errorf("env dirs: %+v", got)
+	}
+}
+
+func TestAIInstructionFindings(t *testing.T) {
+	home := t.TempDir()
+	managed := filepath.Join(t.TempDir(), "CLAUDE.md")
+	writeFile(t, home, ".claude/CLAUDE.md", "# Notes\n", 0o600)
+	if touchenvInstalled(home, "linux") {
+		t.Error("touchenv is macOS-only: Linux never asks for the rule")
+	}
+
+	fakeAIInstrEnv(t, managed, false)
+	if found := aiInstructionFindings(true, home, runtime.GOOS); found != nil {
+		t.Errorf("no touchenv: %+v", found)
+	}
+	fakeAIInstrEnv(t, managed, true)
+	if found := aiInstructionFindings(false, home, runtime.GOOS); found != nil {
+		t.Errorf("policy off: %+v", found)
+	}
+	found := aiInstructionFindings(true, home, runtime.GOOS)
+	if len(found) != 1 || !strings.Contains(found[0].path, managed) {
+		t.Fatalf("no rule: %+v", found)
+	}
+	// The managed CLAUDE.md IT installs counts for Claude Code.
+	if err := os.WriteFile(managed, []byte("Secrets: touchenv run --intent\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if found := aiInstructionFindings(true, home, runtime.GOOS); found != nil {
+		t.Errorf("managed rule: %+v", found)
 	}
 }

@@ -516,7 +516,7 @@ func Default() Policy {
 				UserIgnore: true},
 			Tunnels: Tunnels{Processes: true, TailscaleFunnel: true, TailscaleServe: true, Allow: []string{},
 				LowerSeverity: []string{"cloudflared"}},
-			AIAgents:        AIAgents{Tokens: true, Guardrails: true, Instructions: true, ExtraPaths: []string{}, IgnorePaths: []string{}, UserIgnore: true},
+			AIAgents:        AIAgents{Tokens: true, Guardrails: true, ExtraPaths: []string{}, IgnorePaths: []string{}, UserIgnore: true},
 			CrackedSoftware: CrackedSoftware{SuggestAlternatives: true},
 			AdminRights:     AdminRights{AllowAdmin: true},
 			OSProtections: OSProtections{SIP: true, Gatekeeper: true, Antivirus: true, SmartScreen: true, SecureBoot: true,
