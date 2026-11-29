@@ -31,6 +31,9 @@ export const POLICY_CHECKS = [
 // WARP_SINCE is the first client that knows checks.warp; composePolicy leaves
 // the check, and waivers of it, out of the policy an older client gets.
 export const WARP_SINCE = [0, 5, 21];
+// AI_INSTRUCTIONS_SINCE is the first client that knows checks["ai-agents"].instructions;
+// composePolicy leaves the field out of the policy an older client gets (it would refuse it).
+export const AI_INSTRUCTIONS_SINCE = [0, 5, 25];
 // ALLOW_ALL_SITES_SINCE is the first client that knows checks.extensions.allow_all_sites;
 // composePolicy leaves the field out of the policy an older client gets.
 export const ALLOW_ALL_SITES_SINCE = [0, 5, 25];
@@ -340,6 +343,8 @@ export function composePolicy(
   // A client older than WARP_SINCE refuses a policy that names the check.
   const noWarp = !atLeast(client, WARP_SINCE);
   if (noWarp && isObj(p.checks)) delete p.checks.warp;
+  const ai = isObj(p.checks) ? p.checks["ai-agents"] : undefined;
+  if (!atLeast(client, AI_INSTRUCTIONS_SINCE) && isObj(ai)) delete ai.instructions;
   // Likewise checks.extensions.allow_all_sites before ALLOW_ALL_SITES_SINCE.
   if (!atLeast(client, ALLOW_ALL_SITES_SINCE) && isObj(p.checks) && isObj(p.checks.extensions)) {
     delete p.checks.extensions.allow_all_sites;
