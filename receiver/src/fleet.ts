@@ -301,7 +301,7 @@ export async function machineDetail(env: Env, id: string, o: { evidence?: boolea
       last_policy_fetch: e.last_policy_at,
       untrusted: { hostname_at_enrollment: clean(e.hostname, 100), os: clean(e.os, 32), arch: clean(e.arch, 32), version: clean(e.version, 64) },
     };
-    [out.waivers, out.waiver_requests] = await Promise.all([machineWaivers(env, id, now), waiverRequestsDetail(env, id)]);
+    [out.waivers, out.waiver_requests] = await Promise.all([machineWaivers(env, id, now), waiverRequestsDetail(env, id, now)]);
   } else {
     out.enrollment = null;
   }

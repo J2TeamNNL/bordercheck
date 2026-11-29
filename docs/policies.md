@@ -202,13 +202,13 @@ add one:
 
 ```sh
 bordercheck waiver request -check listeners -until 2026-12-31 -reason "Postgres for the billing project" -accept-risk
-bordercheck waiver list     # this machine's requests: waiting for IT, approved or rejected, with IT's note
+bordercheck waiver list     # this machine's requests: waiting for IT, approved, rejected or expired, with IT's note
 ```
 
 `-check`, `-until` (today to a year ahead), `-reason` (at most 300 characters) and `-accept-risk` (the person
 states they accept the risk of the check being exempted until then) are all required. The request goes to the
 portal the machine is enrolled with, with the machine's token, like a report; nothing changes on the machine.
-One request per check can be waiting at a time. The check counts as before until an admin approves the request
+One request per check can be waiting at a time; one not decided by its end date expires. The check counts as before until an admin approves the request
 in the portal, which adds an ordinary machine waiver (same rules as one IT adds) that reaches the machine at its
 next hourly policy refresh; a rejection only records the decision and IT's note. An install made from a
 `policies.json` has no portal to ask: there IT adds the waiver to the policy. See

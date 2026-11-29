@@ -238,7 +238,7 @@ export async function machinesPage(env: Env, url: URL, who: string, now: number,
     env.DB.prepare(`SELECT COUNT(*) AS n FROM invites i WHERE i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > ?1 AND ${roleIn("i.role_id", 2, scope)}`)
       .bind(new Date(now).toISOString(), scopeBind(scope))
       .first<number>("n"),
-    pendingRequests(env, 200, scope),
+    pendingRequests(env, 200, scope, new Date(now)),
   ]);
   const n = totals?.n ?? 0;
   const failing = totals?.failing ?? 0;
@@ -595,6 +595,7 @@ export async function forgetMachine(env: Env, id: string): Promise<void> {
     env.DB.prepare("DELETE FROM reports WHERE install_id = ?").bind(id),
     env.DB.prepare("DELETE FROM alerts WHERE install_id = ? AND sent_at IS NULL").bind(id),
     env.DB.prepare("DELETE FROM report_links WHERE install_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM waiver_requests WHERE install_id = ?").bind(id),
   ]);
 }
 

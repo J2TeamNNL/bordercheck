@@ -674,11 +674,11 @@ describe("API waiver requests", () => {
     const detail = await api("GET", `/machines/${m.install_id}`);
     expect(detail.body.waiver_requests.map((r: any) => r.request_id).sort()).toEqual([a, b].sort());
 
-    const ok = await api("POST", `/machines/${m.install_id}/waiver-requests/${a}/approve`);
+    const ok = await api("POST", `/machines/${m.install_id}/waiver-requests/${a}/approve`, { body: { note: "Billing DB, ok until the migration" } });
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ install_id: m.install_id, request_id: a, status: "approved", check: "listeners", until: until(30) });
     expect(ok.body.waiver_id).toBeGreaterThan(0);
-    expect((await (await getPolicy(m.token)).json<any>()).waivers).toEqual([{ check: "listeners", install_id: m.install_id, until: until(30), reason: "Postgres for billing" }]);
+    expect((await (await getPolicy(m.token)).json<any>()).waivers).toEqual([{ check: "listeners", install_id: m.install_id, until: until(30), reason: "Billing DB, ok until the migration" }]);
     expect((await api("POST", `/machines/${m.install_id}/waiver-requests/${a}/reject`)).status).toBe(404);
 
     const no = await api("POST", `/machines/${m.install_id}/waiver-requests/${b}/reject`, { body: { note: "use the VM" } });
@@ -686,7 +686,12 @@ describe("API waiver requests", () => {
     expect(await env.DB.prepare("SELECT decision_note, decided_by FROM waiver_requests WHERE id = ?").bind(b).first()).toEqual({ decision_note: "use the VM", decided_by: "api" });
     const rows = await auditRows();
     expect(JSON.parse(rows.find((r) => r.action === "waiver.add")!.detail)).toMatchObject({ request: a, via: "api" });
+    expect(JSON.parse(rows.find((r) => r.action === "waiver_request.approve")!.detail)).toMatchObject({ request: a, waiver: ok.body.waiver_id, via: "api" });
     expect(JSON.parse(rows.find((r) => r.action === "waiver_request.reject")!.detail)).toMatchObject({ request: b, via: "api" });
+    // The requester's reason is only ever under untrusted.
+    const after = await api("GET", `/machines/${m.install_id}`);
+    expect(JSON.stringify(after.body.waivers)).not.toContain("Postgres for billing");
+    expect(after.body.waiver_requests.find((r: any) => r.request_id === a)).toMatchObject({ status: "approved", untrusted: { reason: "Postgres for billing" } });
 
     expect((await api("POST", `/machines/${m.install_id}/waiver-requests/${b}/reject`, { body: { note: "x".repeat(301) } })).status).toBe(400);
     expect((await api("POST", `/machines/${m.install_id}/waiver-requests/${b}/approve`, { token: API_READ })).status).toBe(403);

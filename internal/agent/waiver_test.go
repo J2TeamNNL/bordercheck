@@ -26,6 +26,12 @@ func TestWaiverRequestValidate(t *testing.T) {
 	if err := last.Validate(now); err != nil {
 		t.Errorf("a year ahead refused: %v", err)
 	}
+	// Counted in code points, as the portal counts them: 300 emoji fit.
+	emoji := ok
+	emoji.Reason = strings.Repeat("🔥", 300)
+	if err := emoji.Validate(now); err != nil {
+		t.Errorf("300 emoji refused: %v", err)
+	}
 	for _, c := range []struct {
 		mod  func(*WaiverRequest)
 		want string
@@ -34,6 +40,7 @@ func TestWaiverRequestValidate(t *testing.T) {
 		{func(w *WaiverRequest) { w.Check = "" }, "not a check ID"},
 		{func(w *WaiverRequest) { w.Reason = "  " }, "-reason is required"},
 		{func(w *WaiverRequest) { w.Reason = strings.Repeat("é", 301) }, "longer than 300"},
+		{func(w *WaiverRequest) { w.Reason = strings.Repeat("🔥", 301) }, "longer than 300"},
 		{func(w *WaiverRequest) { w.Until = "" }, "last day of the waiver"},
 		{func(w *WaiverRequest) { w.Until = "31/12/2026" }, "last day of the waiver"},
 		{func(w *WaiverRequest) { w.Until = "2026-11-25" }, "in the past"},

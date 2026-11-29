@@ -536,10 +536,10 @@ export const ROUTES: Route[] = [
     method: "POST", path: `/machines/{install_id}/waiver-requests/{request_id}/${decision}`,
     id: decision === "approve" ? "approveWaiverRequest" : "rejectWaiverRequest", tag: "machines",
     summary: decision === "approve"
-      ? "Approve a pending waiver request from the person at the machine: adds the waiver as asked (same checks as addMachineWaiver), delivered at the next hourly policy refresh."
+      ? "Approve a pending waiver request from the person at the machine: adds the waiver for the check and end date asked (same checks as addMachineWaiver), delivered at the next hourly policy refresh. The waiver's reason is the note, or a line naming the request; the person's own reason stays in the request (under untrusted)."
       : "Reject a pending waiver request from the person at the machine, with an optional note they see in bordercheck waiver list.",
     params: { install_id: installIdP, request_id: idP("waiver request (from getMachine's waiver_requests)") },
-    body: { type: "object", properties: { note: { type: "string", maxLength: 300, description: "Optional, shown to the person." } }, additionalProperties: false },
+    body: { type: "object", properties: { note: { type: "string", maxLength: 300, description: decision === "approve" ? "Optional: the waiver's reason; shown to the person." : "Optional, shown to the person." } }, additionalProperties: false },
     ok: 200, okText: decision === "approve" ? "Approved; waiver_id is the waiver it added." : "Rejected.",
     response: obj({ install_id: { type: "string" }, request_id: { type: "integer" }, status: { type: "string" }, check: { type: "string" }, until: { type: "string" }, waiver_id: { type: ["integer", "null"] } }),
     errors: [400, 401, 403, 404],

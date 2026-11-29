@@ -105,7 +105,7 @@ func WaiverRequests(ctx context.Context, env Env) (string, error) {
 	}
 	var b strings.Builder
 	for _, r := range answer.Data {
-		status := map[string]string{"pending": "waiting for IT", "approved": "approved", "rejected": "rejected"}[r.Status]
+		status := map[string]string{"pending": "waiting for IT", "approved": "approved", "rejected": "rejected", "expired": "expired (not decided before its end date)"}[r.Status]
 		if status == "" {
 			status = "unknown"
 		}

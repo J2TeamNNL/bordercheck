@@ -100,7 +100,7 @@ export async function selfReportPage(req: Request, env: Env, id: string, now = n
     .bind(h, LINK_RE.test(id) ? 1 : 0, now.toISOString())
     .first<{ install_id: string; email: string; hostname: string; last_seen: string; report: string; compromised_since: string | null; role_policy: string }>();
   if (!row) return notFound(L);
-  const requested = await pendingCheckIds(env, row.install_id);
+  const requested = await pendingCheckIds(env, row.install_id, now);
 
   let results: Result[] = [];
   let version = "";

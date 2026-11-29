@@ -1,7 +1,9 @@
 -- Waivers asked for from the machine itself (bordercheck waiver request, sent
 -- with the machine's token). An admin approves one, which adds an ordinary
 -- machine_waivers row (waiver_id), or rejects it. reason is the requester's
--- text: untrusted, like everything a machine sends.
+-- text: untrusted, like everything a machine sends, and stays here (the waiver an
+-- approval adds takes the admin's note as its reason). A pending request past its
+-- until is shown as expired.
 CREATE TABLE waiver_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   install_id TEXT NOT NULL,

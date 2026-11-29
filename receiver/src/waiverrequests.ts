@@ -3,9 +3,12 @@
 // token, like /report), and sees their requests (GET /waiver-requests). An
 // admin approves one, which adds the waiver through machineAction exactly as
 // the dashboard's form does, or rejects it. The reason is the requester's
-// text: escaped in HTML, under "untrusted" in MCP and API results.
+// text: escaped in HTML, under "untrusted" in MCP and API results, and kept
+// only here: the waiver an approval adds gets the admin's note, or a line
+// naming the request, as its reason. A pending request whose end date has
+// passed is expired: it no longer counts, blocks or can be decided.
 
-import { audit } from "./audit";
+import { audit, auditStmt } from "./audit";
 import { bearer } from "./auth";
 import { machineByToken } from "./enroll";
 import type { Env } from "./env";
@@ -13,7 +16,7 @@ import { Html, html, note, pill } from "./html";
 import { checkTitle, english, type I18n, type Msg, msg } from "./i18n";
 import { json } from "./ingest";
 import { type AuditExtra, cleanLine, machineAction, machineLink } from "./portal";
-import { CHECK_ID_RE, POLICY_CHECKS, waiverDateError } from "./roles";
+import { CHECK_ID_RE, POLICY_CHECKS, today, waiverDateError } from "./roles";
 import { machineIn, type Scope, scopeBind } from "./scope";
 
 export const MAX_REQUEST_REASON = 300;
@@ -21,7 +24,13 @@ export const MAX_REQUEST_REASON = 300;
 export const MAX_PENDING = 20;
 const MAX_BODY = 4 * 1024;
 
-export type RequestStatus = "pending" | "approved" | "rejected";
+export type RequestStatus = "pending" | "approved" | "rejected" | "expired";
+
+// The status as shown: a pending request past its end date is expired.
+const shownStatus = (day: number) => `CASE WHEN status = 'pending' AND until < ?${day} THEN 'expired' ELSE status END`;
+
+// Reason length in code points, as bordercheck counts it (runes), so an emoji is one.
+export const reasonLength = (s: string) => [...s].length;
 
 export interface WaiverRequestRow {
   id: number;
@@ -49,8 +58,8 @@ export async function handleWaiverRequests(req: Request, env: Env, now = new Dat
   if (m.revoked_at) return json({ error: "revoked" }, 401, { "www-authenticate": "Bearer" });
   if (req.method === "GET") {
     const rows = await env.DB.prepare(
-      "SELECT id, check_id, until, reason, status, created_at, decided_at, decision_note FROM waiver_requests WHERE install_id = ? ORDER BY id DESC LIMIT 50",
-    ).bind(m.install_id).all<WaiverRequestRow>();
+      `SELECT id, check_id, until, reason, ${shownStatus(2)} AS status, created_at, decided_at, decision_note FROM waiver_requests WHERE install_id = ?1 ORDER BY id DESC LIMIT 50`,
+    ).bind(m.install_id, today(now)).all<WaiverRequestRow>();
     return json({
       data: rows.results.map((r) => ({
         request_id: r.id, check: r.check_id, until: r.until, reason: r.reason, status: r.status,
@@ -72,26 +81,28 @@ export async function handleWaiverRequests(req: Request, env: Env, now = new Dat
   }
   const check = typeof body.check === "string" ? body.check : "";
   const until = typeof body.until === "string" ? body.until : "";
-  const reason = typeof body.reason === "string" ? cleanLine(body.reason, MAX_REQUEST_REASON + 1) : "";
+  const reason = typeof body.reason === "string" ? cleanLine(body.reason, 4 * MAX_REQUEST_REASON) : "";
   if (!CHECK_ID_RE.test(check) || !POLICY_CHECKS.includes(check)) return bad(english(msg("err.waiverCheck", { list: POLICY_CHECKS.join(", ") })));
   const dateErr = waiverDateError(until, now);
   if (dateErr) return bad(english(dateErr));
   if (!reason) return bad("A reason is required.");
-  if (reason.length > MAX_REQUEST_REASON) return bad(`The reason is longer than ${MAX_REQUEST_REASON} characters.`);
+  if (reasonLength(reason) > MAX_REQUEST_REASON) return bad(`The reason is longer than ${MAX_REQUEST_REASON} characters.`);
   if (body.accept_risk !== true) return bad("A waiver request must say that you accept the risk (accept_risk: true).");
 
   const db = env.DB;
   const ts = now.toISOString();
+  const day = today(now);
   // One statement: the limits and the insert cannot race another request.
+  // Expired requests (pending, end date passed) neither count nor block.
   const row = await db.prepare(
     `INSERT INTO waiver_requests (install_id, check_id, until, reason, accept_risk, status, created_at)
      SELECT ?1, ?2, ?3, ?4, 1, 'pending', ?5
-     WHERE NOT EXISTS (SELECT 1 FROM waiver_requests WHERE install_id = ?1 AND check_id = ?2 AND status = 'pending')
-       AND (SELECT COUNT(*) FROM waiver_requests WHERE install_id = ?1 AND status = 'pending') < ?6
+     WHERE NOT EXISTS (SELECT 1 FROM waiver_requests WHERE install_id = ?1 AND check_id = ?2 AND status = 'pending' AND until >= ?7)
+       AND (SELECT COUNT(*) FROM waiver_requests WHERE install_id = ?1 AND status = 'pending' AND until >= ?7) < ?6
      RETURNING id`,
-  ).bind(m.install_id, check, until, reason, ts, MAX_PENDING).first<{ id: number }>();
+  ).bind(m.install_id, check, until, reason, ts, MAX_PENDING, day).first<{ id: number }>();
   if (!row) {
-    const dup = await db.prepare("SELECT 1 FROM waiver_requests WHERE install_id = ? AND check_id = ? AND status = 'pending'").bind(m.install_id, check).first();
+    const dup = await db.prepare("SELECT 1 FROM waiver_requests WHERE install_id = ? AND check_id = ? AND status = 'pending' AND until >= ?").bind(m.install_id, check, day).first();
     return dup
       ? bad(`A waiver of ${check} is already waiting for IT's decision.`, 409, "already_requested")
       : bad(`This machine already has ${MAX_PENDING} waiver requests waiting for IT's decision.`, 409, "too_many");
@@ -102,10 +113,12 @@ export async function handleWaiverRequests(req: Request, env: Env, now = new Dat
 
 export type Decision = "approve" | "reject";
 
-// decideWaiverRequest approves or rejects a pending request of machine `id`.
-// The request is claimed first, so two admins cannot both approve it; an
-// approval that machineAction refuses (an end date now in the past, say)
-// puts it back to pending.
+// decideWaiverRequest approves or rejects a pending, unexpired request of
+// machine `id`. The request is claimed first, so two admins cannot both
+// approve it; an approval that machineAction refuses or that fails puts it
+// back to pending, so a request is never approved without its waiver. The
+// waiver's reason is the admin's note, else a line naming the request: the
+// requester's own text stays in waiver_requests.
 export async function decideWaiverRequest(
   env: Env,
   who: string,
@@ -121,33 +134,45 @@ export async function decideWaiverRequest(
   const noteText = cleanLine(decisionNote, 300);
   const claimed = await db.prepare(
     `UPDATE waiver_requests SET status = ?1, decided_at = ?2, decided_by = ?3, decision_note = ?4
-     WHERE id = ?5 AND install_id = ?6 AND status = 'pending' RETURNING check_id, until, reason`,
-  ).bind(decision === "approve" ? "approved" : "rejected", ts, who.slice(0, 200), noteText, requestId, id)
-    .first<{ check_id: string; until: string; reason: string }>();
+     WHERE id = ?5 AND install_id = ?6 AND status = 'pending' AND until >= ?7 RETURNING check_id, until`,
+  ).bind(decision === "approve" ? "approved" : "rejected", ts, who.slice(0, 200), noteText, requestId, id, today(now))
+    .first<{ check_id: string; until: string }>();
   if (!claimed) return { status: 404, error: msg("err.noSuchWaiverRequest") };
   if (decision === "reject") {
     await audit(env, who, "waiver_request.reject", id, { request: requestId, check: claimed.check_id, until: claimed.until, note: noteText, ...extra });
     return { status: 200, detail: { request_id: requestId, status: "rejected", check: claimed.check_id, until: claimed.until } };
   }
-  const r = await machineAction(env, who, id, "waivers", { check: claimed.check_id, until: claimed.until, reason: claimed.reason }, { request: requestId, ...extra });
+  const unclaim = () => db.prepare("UPDATE waiver_requests SET status = 'pending', decided_at = NULL, decided_by = NULL, decision_note = '' WHERE id = ? AND status = 'approved' AND waiver_id IS NULL").bind(requestId).run();
+  const reason = noteText || `Requested from the machine (request #${requestId})`;
+  let r: Awaited<ReturnType<typeof machineAction>>;
+  try {
+    r = await machineAction(env, who, id, "waivers", { check: claimed.check_id, until: claimed.until, reason }, { request: requestId, ...extra });
+  } catch (e) {
+    await unclaim();
+    throw e;
+  }
   if (r.error) {
-    await db.prepare("UPDATE waiver_requests SET status = 'pending', decided_at = NULL, decided_by = NULL, decision_note = '' WHERE id = ?").bind(requestId).run();
+    await unclaim();
     return r;
   }
   const waiverId = Number(r.detail?.waiver_id ?? 0) || null;
-  await db.prepare("UPDATE waiver_requests SET waiver_id = ? WHERE id = ?").bind(waiverId, requestId).run();
+  await db.batch([
+    db.prepare("UPDATE waiver_requests SET waiver_id = ? WHERE id = ?").bind(waiverId, requestId),
+    auditStmt(env, who, "waiver_request.approve", id, { request: requestId, check: claimed.check_id, until: claimed.until, waiver: waiverId, note: noteText, ...extra }),
+  ]);
   return { status: 200, detail: { request_id: requestId, status: "approved", check: claimed.check_id, until: claimed.until, waiver_id: waiverId } };
 }
 
-export async function machineWaiverRequests(env: Env, id: string): Promise<WaiverRequestRow[]> {
+export async function machineWaiverRequests(env: Env, id: string, now = new Date()): Promise<WaiverRequestRow[]> {
   return (await env.DB.prepare(
-    "SELECT * FROM waiver_requests WHERE install_id = ? ORDER BY status <> 'pending', id DESC LIMIT 50",
-  ).bind(id).all<WaiverRequestRow>()).results;
+    `SELECT id, install_id, check_id, until, reason, accept_risk, ${shownStatus(2)} AS status, created_at, decided_at, decided_by, decision_note, waiver_id
+     FROM waiver_requests WHERE install_id = ?1 ORDER BY ${shownStatus(2)} <> 'pending', id DESC LIMIT 50`,
+  ).bind(id, today(now)).all<WaiverRequestRow>()).results;
 }
 
 // For MCP get_machine and GET /api/v1/machines/{id}: the requester's reason under "untrusted".
-export async function waiverRequestsDetail(env: Env, id: string) {
-  return (await machineWaiverRequests(env, id)).map((r) => ({
+export async function waiverRequestsDetail(env: Env, id: string, now = new Date()) {
+  return (await machineWaiverRequests(env, id, now)).map((r) => ({
     request_id: r.id,
     check_id: r.check_id,
     until: r.until,
@@ -161,13 +186,13 @@ export async function waiverRequestsDetail(env: Env, id: string) {
   }));
 }
 
-export async function pendingCheckIds(env: Env, id: string): Promise<Map<string, string>> {
-  const rows = await env.DB.prepare("SELECT check_id, until FROM waiver_requests WHERE install_id = ? AND status = 'pending'").bind(id).all<{ check_id: string; until: string }>();
+export async function pendingCheckIds(env: Env, id: string, now = new Date()): Promise<Map<string, string>> {
+  const rows = await env.DB.prepare("SELECT check_id, until FROM waiver_requests WHERE install_id = ? AND status = 'pending' AND until >= ?").bind(id, today(now)).all<{ check_id: string; until: string }>();
   return new Map(rows.results.map((r) => [r.check_id, r.until]));
 }
 
 const statusPill = (L: I18n, s: RequestStatus) =>
-  pill(s === "pending" ? "s-warn" : s === "approved" ? "s-pass" : "s-fail", L.t(s === "pending" ? "wr.pending" : s === "approved" ? "wr.approved" : "wr.rejected"));
+  pill(s === "pending" ? "s-warn" : s === "approved" ? "s-pass" : s === "rejected" ? "s-fail" : "s-skip", L.t(`wr.${s}`));
 
 // waiverRequestsSection: a machine's requests on its dashboard page, pending
 // ones with Approve and Reject. Nothing when it has none.
@@ -183,20 +208,21 @@ ${rows.map(
 <td class="wrap">${r.reason}${r.accept_risk ? html`<span class="sub">${L.t("wr.acceptedRisk")}</span>` : ""}</td><td class="nowrap">${L.when(r.created_at)}</td>
 <td>${statusPill(L, r.status)}${r.decided_at ? html`<span class="sub">${L.t("wr.decidedBy", { when: L.when(r.decided_at), who: r.decided_by ?? "?" })}</span>` : ""}${r.decision_note ? html`<span class="sub">${r.decision_note}</span>` : ""}${
       r.status === "pending"
-        ? html`<div class="actions"><form method="post" action="${base}/${r.id}/approve"><button class="sm">${L.t("wr.approve")}</button></form>
+        ? html`<div class="actions"><form method="post" action="${base}/${r.id}/approve" class="row"><input name="note" maxlength="300" placeholder="${L.s("wr.approveNotePlaceholder")}" aria-label="${L.s("wr.approveNotePlaceholder")}"><button class="sm">${L.t("wr.approve")}</button></form>
 <form method="post" action="${base}/${r.id}/reject" class="row"><input name="note" maxlength="300" placeholder="${L.s("wr.notePlaceholder")}" aria-label="${L.s("wr.notePlaceholder")}"><button class="sm danger">${L.t("wr.reject")}</button></form></div>`
         : ""
     }</td></tr>`,
   )}</tbody></table></div></div>`;
 }
 
-// pendingRequests: the requests waiting for a decision on machines in scope, oldest first.
-export async function pendingRequests(env: Env, limit: number, scope?: Scope) {
+// pendingRequests: the requests waiting for a decision on machines in scope
+// that are not revoked, oldest first; expired ones are left out.
+export async function pendingRequests(env: Env, limit: number, scope?: Scope, now = new Date()) {
   return (await env.DB.prepare(
     `SELECT w.id, w.install_id, w.check_id, w.until, w.reason, w.created_at, e.email, e.hostname
      FROM waiver_requests w JOIN enrollments e ON e.install_id = w.install_id
-     WHERE w.status = 'pending' AND ${machineIn("w.install_id", 1, scope)} ORDER BY w.id LIMIT ?2`,
-  ).bind(scopeBind(scope), limit).all<{ id: number; install_id: string; check_id: string; until: string; reason: string; created_at: string; email: string; hostname: string }>()).results;
+     WHERE w.status = 'pending' AND w.until >= ?3 AND e.revoked_at IS NULL AND ${machineIn("w.install_id", 1, scope)} ORDER BY w.id LIMIT ?2`,
+  ).bind(scopeBind(scope), limit, today(now)).all<{ id: number; install_id: string; check_id: string; until: string; reason: string; created_at: string; email: string; hostname: string }>()).results;
 }
 
 export function pendingRequestsNote(L: I18n, n: number): Html | string {
