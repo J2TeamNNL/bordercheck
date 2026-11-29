@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -20,7 +21,10 @@ import (
 // key. A secrets finding that one of these rules matches is set aside: it does
 // not count toward the check's status, severity, counts or evidence, and is
 // listed in the result's LikelySamples, which is always sent, so IT still sees
-// it. Never set aside: a finding marked [production], anything inside a .git
+// it. Never set aside: a finding marked [production] by its line or by its
+// path (except, for git-tracked, a keyword only in the folders of a linked
+// worktree, such as one named after a prod-* branch: see prodOnlyInWorktree),
+// anything inside a .git
 // folder (a repository's own config holds real remote credentials), and, by
 // sample-dir alone, a live-looking provider token.
 //
@@ -69,6 +73,7 @@ type sampleClassifier struct {
 	home    string
 	ctx     context.Context
 	cancel  context.CancelFunc
+	prodRe  *regexp.Regexp          // production keywords; nil: never relax them
 	indexes map[string]*sampleIndex // by git dir
 	located map[string]gitFile      // by shown path, from prepare
 	found   []check.LikelySample
@@ -77,6 +82,7 @@ type sampleClassifier struct {
 // gitFile is a file's repository and its path there, with /.
 type gitFile struct {
 	gitDir, rel string
+	mainPath    string // in a linked worktree: the same file in the main working tree, shown with ~; else ""
 }
 
 // sampleIndex is one repository's index, read once per run.
@@ -94,6 +100,7 @@ func newSampleClassifier(ctx context.Context, p policy.Secrets, home string) *sa
 	ctx, cancel := context.WithTimeout(ctx, sampleClassifyTimeout)
 	c := &sampleClassifier{rules: p.SampleRules, tokens: map[string]bool{}, home: home, ctx: ctx, cancel: cancel,
 		indexes: map[string]*sampleIndex{}, located: map[string]gitFile{}}
+	c.prodRe, _ = productionRe(p.ProductionKeywords)
 	// A live-looking provider token is a rule whose last characters may be
 	// shown; an org's own pattern counts when it says so.
 	for _, r := range secretRules {
@@ -135,7 +142,7 @@ func (c *sampleClassifier) prepare(paths []string) {
 			repos[repo.gitDir] = repo
 		}
 		want[repo.gitDir][filepath.ToSlash(rel)] = true
-		c.located[shown] = gitFile{repo.gitDir, filepath.ToSlash(rel)}
+		c.located[shown] = gitFile{repo.gitDir, filepath.ToSlash(rel), c.worktreeMainPath(repo, rel)}
 	}
 	for gd, repo := range repos {
 		if c.ctx.Err() != nil {
@@ -152,19 +159,25 @@ func (c *sampleClassifier) prepare(paths []string) {
 }
 
 // setAside removes the findings and bundles that look like samples. Findings
-// marked [production] are never set aside.
+// marked [production] are never set aside, unless the keyword is only in the
+// folders of the linked worktree holding an unchanged git-tracked file.
 func (c *sampleClassifier) setAside(found []secretFinding, bundles []string) ([]secretFinding, []string) {
 	if c == nil {
 		return found, bundles
 	}
 	var paths []string
 	for _, f := range found {
-		if !f.prod {
+		if !f.prod || !f.lineProd {
 			paths = append(paths, f.path)
 		}
 	}
 	c.prepare(append(paths, bundles...))
-	found = slices.DeleteFunc(found, func(f secretFinding) bool { return !f.prod && c.take(f.path, f.name, f.kind, c.tokens[f.kind]) })
+	found = slices.DeleteFunc(found, func(f secretFinding) bool {
+		if !f.prod {
+			return c.take(f.path, f.name, f.kind, c.tokens[f.kind])
+		}
+		return !f.lineProd && c.prodOnlyInWorktree(f.path) && c.takeGitTracked(f.path, f.name, f.kind)
+	})
 	bundles = slices.DeleteFunc(bundles, func(b string) bool { return c.take(b, "", bundleKind, false) })
 	return found, bundles
 }
@@ -203,6 +216,41 @@ func (c *sampleClassifier) take(shown, name, kind string, token bool) bool {
 		}
 	}
 	return false
+}
+
+// prodOnlyInWorktree: the file is in a linked worktree and the same file in
+// the main working tree has no production keyword in its path, so the keyword
+// came from the worktree's own folders (a worktree named after a prod-* branch).
+// A normal repository, a submodule or a worktree of a bare repository keeps
+// its whole path: a repository named prod-infra, one under a prod/ folder or
+// a submodule named live-config is production.
+func (c *sampleClassifier) prodOnlyInWorktree(shown string) bool {
+	loc, ok := c.located[shown]
+	return ok && loc.mainPath != "" && c.prodRe != nil && !c.prodRe.MatchString(loc.mainPath)
+}
+
+// worktreeMainPath: for a linked worktree, whose .git file points into
+// <main>/.git/worktrees/<name>, the path of rel in the main working tree,
+// shown with ~ when below the home folder; "" for anything else (a normal
+// repository, a submodule's .git/modules/..., a bare repository's worktree).
+func (c *sampleClassifier) worktreeMainPath(repo gitRepo, rel string) string {
+	if filepath.Base(repo.common) != ".git" || filepath.Dir(repo.gitDir) != filepath.Join(repo.common, "worktrees") {
+		return ""
+	}
+	p := filepath.Join(filepath.Dir(repo.common), rel)
+	if r, err := filepath.Rel(c.home, p); err == nil && within(p, c.home) {
+		return "~/" + filepath.ToSlash(r)
+	}
+	return filepath.ToSlash(p)
+}
+
+// takeGitTracked is take with the git-tracked rule alone.
+func (c *sampleClassifier) takeGitTracked(shown, name, kind string) bool {
+	if !slices.Contains(c.rules, "git-tracked") || insideDotGit(shown) || !c.gitTracked(shown) {
+		return false
+	}
+	c.found = append(c.found, check.LikelySample{Path: shown, Name: name, Kind: kind, Rule: "git-tracked"})
+	return true
 }
 
 // gitTracked: prepare found the file in a repository whose index records it

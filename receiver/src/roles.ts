@@ -34,6 +34,9 @@ export const WARP_SINCE = [0, 5, 21];
 // AI_INSTRUCTIONS_SINCE is the first client that knows checks["ai-agents"].instructions;
 // composePolicy leaves the field out of the policy an older client gets (it would refuse it).
 export const AI_INSTRUCTIONS_SINCE = [0, 5, 25];
+// ALLOW_ALL_SITES_SINCE is the first client that knows checks.extensions.allow_all_sites;
+// composePolicy leaves the field out of the policy an older client gets.
+export const ALLOW_ALL_SITES_SINCE = [0, 5, 25];
 const WARP_TEAM_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 
 // clientVersion reads "bordercheck/v0.5.21" from a User-Agent: the numbers, or
@@ -342,6 +345,10 @@ export function composePolicy(
   if (noWarp && isObj(p.checks)) delete p.checks.warp;
   const ai = isObj(p.checks) ? p.checks["ai-agents"] : undefined;
   if (!atLeast(client, AI_INSTRUCTIONS_SINCE) && isObj(ai)) delete ai.instructions;
+  // Likewise checks.extensions.allow_all_sites before ALLOW_ALL_SITES_SINCE.
+  if (!atLeast(client, ALLOW_ALL_SITES_SINCE) && isObj(p.checks) && isObj(p.checks.extensions)) {
+    delete p.checks.extensions.allow_all_sites;
+  }
   if (typeof p.name !== "string" || !p.name) p.name = roleName;
   // For the portal only (posture.ts): a machine older than v0.5.19 would refuse a policy with it.
   delete p.access;

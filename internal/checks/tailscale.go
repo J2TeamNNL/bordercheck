@@ -3,6 +3,7 @@ package checks
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -11,6 +12,17 @@ import (
 	"github.com/ptrinh/bordercheck/internal/msg"
 	"github.com/ptrinh/bordercheck/internal/sysx"
 )
+
+// The macOS app's binary is also its CLI, but only when it thinks it was
+// started from a terminal (TERM set); under launchd, where the hourly service
+// runs, it tries to start the GUI instead, then prints "The Tailscale GUI
+// failed to start" or hangs. TAILSCALE_BE_CLI makes it a CLI everywhere. It is
+// set for the whole process: every tailscale call (mesh-vpn, tunnels) needs it.
+func init() {
+	if runtime.GOOS == "darwin" {
+		os.Setenv("TAILSCALE_BE_CLI", "1")
+	}
+}
 
 func tailscale(ctx context.Context) check.Result {
 	var fallbacks []string

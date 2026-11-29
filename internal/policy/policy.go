@@ -485,7 +485,7 @@ func Default() Policy {
 			Firewall: Firewall{RequireStealth: ptr(true), SuggestOutbound: true},
 			Listeners: Listeners{Allow: []ListenerRule{
 				{Process: "rapportd"}, // Apple Handoff/Continuity
-			}, InfoOnly: []string{"ControlCenter", "DropboxFileProvider", "Dropbox", "Spotify", "tailscaled", "IPNExtension"}},
+			}, InfoOnly: []string{"ControlCenter", "DropboxFileProvider", "Dropbox", "Spotify", "tailscaled", "IPNExtension", "logioptionsplus_agent"}},
 			Docker: Docker{AllowContainers: []string{}, AllowMounts: []string{}},
 			Secrets: Secrets{
 				ExtraFiles:         []string{},
@@ -523,7 +523,7 @@ func Default() Policy {
 				LSM: true},
 			Sharing: Sharing{Allow: []string{}},
 			Extensions: Extensions{Browsers: true, Editors: true, Block: []string{}, Allow: []string{},
-				AllowUnpacked: []string{}},
+				AllowUnpacked: []string{}, AllowAllSites: []string{}},
 			BrowserPasswords: BrowserPasswords{AllowBrowsers: []string{}, PassBelow: 10, MediumAbove: 20},
 			TrustStore: TrustStore{CAs: true, Proxies: true, AllowCAs: []string{}, AllowProxies: []string{},
 				CASeverity: check.Medium},
