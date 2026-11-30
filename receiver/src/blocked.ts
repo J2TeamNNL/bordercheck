@@ -74,7 +74,7 @@ ${diagnose}<p class="muted small">${L.t("blocked.help")}</p></div>`;
   return page(layout(L, L.s("blocked.title"), null, body), 403);
 }
 
-// GET /passed: the other half. An Access application in front of this path,
+// GET /test (and /passed, its first name): the other half. An Access application in front of this path,
 // with the same device posture requirement and /blocked as its deny URLs,
 // makes one link to hand people: a machine that qualifies lands here, one
 // that does not lands on /blocked. The page shows nothing about the machine;

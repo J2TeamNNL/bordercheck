@@ -281,14 +281,18 @@ mTLS hostname, so put the portal's other hostname (`<name>.workers.dev`) in the 
 asks nothing and has a **Diagnose** button that leads to the mTLS hostname. BorderCheck itself is not affected
 as long as machines report to the other hostname; a Go program is not asked for a certificate either way.
 
-### One link for people to try: `/passed`
+### One link for people to try: `/test`
 
 Before enforcing on real applications, give people a link that only tells them whether their machine would get
-in. Create a self-hosted Access application for `<portal>/passed` (the portal's hostname must be in the mTLS
-hosts, as above): one Allow policy with your people in `include` and the posture check in `require`, both deny
-URLs set to the portal's `/blocked`. Set the portal's var `PASSED_ACCESS_AUD` to the application's AUD tag
-and deploy. A machine that qualifies sees "This device qualifies for access"; any other lands on `/blocked`
-with what to check.
+in: `https://<portal>/test`. Create a self-hosted Access application for `<portal>/test` (the portal's hostname
+must be in the mTLS hosts, as above): one Allow policy with your people in `include` and the posture check in
+`require`, both deny URLs set to the portal's `/blocked`. Set the portal's var `PASSED_ACCESS_AUD` to the
+application's AUD tag and deploy. A machine that qualifies sees "This device qualifies for access"; any other
+lands on `/blocked` with what to check. (`/passed` is the same page under an older name: add it to the
+application as a second hostname and path if you gave that link out.)
+
+The browser asks which certificate to use when the link opens: that is the device's certificate, the one named
+with the device ID, and every enforced application will ask the same the first time.
 
 ### Phones and tablets: let them through (the default) or not
 
@@ -336,7 +340,8 @@ consoles): those then stay reachable only from computers that pass BorderCheck.
    (*Fail, error or warn*, *Silent*): who would lose access today, and why (not enrolled, WARP signed in with
    another email, an old warning past its grace…).
 2. **Announce a date.** Tell people what to do by when: install BorderCheck from their invite, sign in to WARP
-   with the same email, fix what their report page lists. A machine that already has a warning older than
+   with the same email, fix what their report page lists, and open [the test link](#one-link-for-people-to-try-test)
+   until it says the machine qualifies. A machine that already has a warning older than
    `warn_grace` (or a fail older than `fail_grace`) loses access the moment you enforce: give the date enough
    room, or raise the grace for the first weeks (owner, in the role's `access`).
 3. **Enforce on one application** first, ideally one used daily by people who can report problems quickly.

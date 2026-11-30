@@ -23,7 +23,7 @@ export interface Env {
   // the browser presented the device's client certificate; on the portal's other hostnames it offers a "Diagnose"
   // link there (a browser asks for the certificate on connecting, so not on every load). Unset: neither.
   BLOCKED_MTLS_HOST?: string;
-  // The AUD tag of the Access application in front of /passed (blocked.ts). Unset: that path answers 404.
+  // The AUD tag of the Access application in front of /test and /passed (blocked.ts). Unset: those paths answer 404.
   PASSED_ACCESS_AUD?: string;
   DASHBOARD_URL?: string; // e.g. https://bordercheck.domain.com, for links in alerts
   ALLOWED_EMAIL_DOMAINS?: string; // comma-separated; reports from other emails are refused

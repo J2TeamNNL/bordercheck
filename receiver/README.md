@@ -389,10 +389,11 @@ browser presented the device's client certificate, which is what Access goes by 
 browser asks for the certificate as soon as it connects to such a hostname, so use the portal's other hostname
 (workers.dev) in the deny URLs: there the page has a "Diagnose" button that leads to the mTLS hostname.
 
-`GET /passed` is the other half: put an Access application in front of that path with the same device posture
-requirement and `/blocked` as its deny URLs, set `PASSED_ACCESS_AUD` to its AUD tag, and there is one link to
-hand people: a machine that qualifies sees "This device qualifies for access", any other lands on `/blocked`.
-The page checks the Access token itself (the portal is also reachable without Access) and is 404 otherwise.
+`GET /test` is the other half, the link to hand people (`https://<portal>/test`): put an Access application in
+front of that path with the same device posture requirement and `/blocked` as its deny URLs, and set
+`PASSED_ACCESS_AUD` to its AUD tag. A machine that qualifies sees "This device qualifies for access", any other
+lands on `/blocked`. The page checks the Access token itself (the portal is also reachable without Access) and
+is 404 otherwise. `/passed` is the same page under an older name.
 
 ## MCP server: ask Claude about the fleet
 
