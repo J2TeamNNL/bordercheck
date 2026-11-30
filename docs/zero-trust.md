@@ -248,6 +248,30 @@ score >= 60"**. A `require` must hold on top of the `include` rules (who the per
 rules stay as they are. Bypass and Service Auth policies (webhooks, agents, health checks) are not people's
 devices: leave them alone.
 
+**First turn mTLS on for the application's hostname**, or the requirement refuses everyone, compliant or not.
+In Posture only mode no traffic goes through the client, so Access knows the device only by the client
+certificate the browser presents, and a browser presents one only to a hostname that asks:
+**SSL/TLS → Client Certificates → Hosts → Edit**, add the hostname (or
+`cf certificate-authorities hostname-associations update --zone <zone> --body '{"hostnames":[…]}'`; the list
+replaces the one there). This asks for a certificate and refuses nobody: no mTLS rule or WAF rule is needed,
+the Access policy does the refusing. The first time, the browser asks which certificate to use: the one named
+with the device ID. Tested with a hostname in the zone that has certificate provisioning
+([C](#c-client-certificates-for-one-zone)); for a hostname in another zone, turn provisioning on there too and
+try it on one computer before enforcing.
+
+Check it from one computer before anyone else is affected: Access's refusal page lists **MTLS Status**.
+`SUCCESS` with the device ID as common name means the device was recognised and the score decided; `NONE`
+means the browser sent no certificate (the hostname is not in Hosts, or the person cancelled the certificate
+prompt: quit the browser and try again).
+
+### Tell people why they were refused
+
+Access's own page says "Forbidden" and nothing else. The portal has a page for it, `/blocked`: what to check
+on the machine, in the person's language. On each application set **both** deny URLs to
+`https://<portal>/blocked`: `custom_non_identity_deny_url` is the one a failed device posture uses,
+`custom_deny_url` the one for identity rules (in the dashboard: the application's **Block page** settings).
+Access does not tell the page who was refused or why, so it lists every likely reason.
+
 ### Phones and tablets: let them through (the default) or not
 
 BorderCheck does not run on iOS or Android, so a phone never passes the BorderCheck check. Zero Trust tells a
@@ -298,6 +322,7 @@ consoles): those then stay reachable only from computers that pass BorderCheck.
    `warn_grace` (or a fail older than `fail_grace`) loses access the moment you enforce: give the date enough
    room, or raise the grace for the first weeks (owner, in the role's `access`).
 3. **Enforce on one application** first, ideally one used daily by people who can report problems quickly.
+   Open it yourself from a compliant computer before telling anyone: a missing mTLS host refuses everybody.
 4. **Then the rest**, application by application.
 5. **Undo** = remove the posture requirement from a policy. Nothing on the portal side needs to change.
 
@@ -314,6 +339,8 @@ A device scores 0 though the person has BorderCheck:
 - **Different email.** WARP's user and the BorderCheck invite must be the same address (case does not matter).
 - **No serial and a different hostname.** Before v0.5.19 there is no serial; the short hostname in WARP must
   match the one in the portal. Update BorderCheck (it updates itself daily when the policy allows).
+- **Everyone is refused, with "MTLS Status: NONE" on Access's page.** The application's hostname is not in the
+  zone's mTLS hosts ([Enforce it](#access-applications-web-apps-ssh-and-databases-behind-tunnel)).
 - **Past the grace.** The machine page in the portal shows each check's "since".
 - **Silent.** No report for `SILENT_DAYS` (or the role's report interval + 2 days): the service stopped or the machine was off; `bordercheck status`
   on the machine says why.
@@ -326,6 +353,7 @@ path and policy, and the portal's `POSTURE_ACCESS_AUD` / `POSTURE_CLIENT_ID`.
 
 - BorderCheck's view is what each machine reports about itself: it raises the bar for everyone, it is not
   hardware attestation, and a person with admin rights on their machine can lie to it.
-- Changes show at Cloudflare's next poll, and open sessions are not cut.
+- Changes show at Cloudflare's next poll (10 minutes in the set-up above). Access checks the device on every
+  request, so an open session does not keep a machine in; a SaaS application is only checked at sign-in.
 - Applications that sign people in with Google directly (not through Access) are not covered: put them behind
   Access first.
