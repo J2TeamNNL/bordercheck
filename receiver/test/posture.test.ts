@@ -222,7 +222,7 @@ describe("/blocked: where an Access application sends a refused person", () => {
     expect(body).toContain("<code>bordercheck send -force</code>");
     expect(body).not.toContain('href="/admin');
     const en = await (await call(new Request(`${BASE}/blocked`), { ...env, ...E })).text();
-    expect(en).toContain("This device was not let in");
+    expect(en).toContain("This device does not yet qualify for access");
   });
 
   it("only answers GET", async () => {

@@ -79,7 +79,7 @@ export const zh: Catalog = {
   // /blocked: the page an Access application sends a refused person to
   "blocked.title": "访问被拦截",
   "blocked.eyebrow": "Cloudflare Access",
-  "blocked.h1": "这台电脑未获准进入",
+  "blocked.h1": "这台电脑尚未满足访问条件",
   "blocked.lead": "你打开的应用只允许通过 BorderCheck 检查的电脑进入。本页无法得知你被拦截的具体原因，请逐项检查下面的内容。",
   "blocked.warp": "[b]Cloudflare One (WARP)[/b] 已安装在这台电脑上，已用工作邮箱登录，并显示 Connected。",
   "blocked.cert": "浏览器询问时请[b]选择证书[/b]：名称是一长串设备 ID 的那一个。点了取消？请完全退出浏览器，重新打开后刷新页面。",

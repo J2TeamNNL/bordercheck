@@ -91,7 +91,7 @@ export const en = {
   // /blocked: the page an Access application sends a refused person to
   "blocked.title": "Access blocked",
   "blocked.eyebrow": "Cloudflare Access",
-  "blocked.h1": "This device was not let in",
+  "blocked.h1": "This device does not yet qualify for access",
   "blocked.lead": "The application you opened only lets in computers that pass BorderCheck. This page cannot see which reason applies to you, so go through the list.",
   "blocked.warp": "[b]Cloudflare One (WARP)[/b] is installed on this computer, signed in with your work email, and says Connected.",
   "blocked.cert": "[b]Choose the certificate[/b] when the browser asks for one: the one named with a long device ID. Cancelled it? Quit the browser, open it again and reload.",
