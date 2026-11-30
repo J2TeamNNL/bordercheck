@@ -144,6 +144,9 @@ fields, plus `target_kind` and `target_id`. The supported combinations are
 extension ID, and `browser-passwords` with `allow-browser` and a browser ID.
 Using a separate route means an older portal cannot interpret this request as
 a whole-check waiver. Apply migration `0012` before deploying this receiver.
+An older worker cannot approve a targeted row as a whole-check waiver, but
+its retention job can remove older approvals. Keep the updated worker when
+using targeted exceptions.
 Targeted requests appear in the same list with their target and approved
 deadline. The policy response sends active approvals as `browser_exceptions`
 only to clients that send `X-BorderCheck-Browser-Exceptions: 1`. The client

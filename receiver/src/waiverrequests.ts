@@ -24,6 +24,9 @@ export const MAX_REQUEST_REASON = 300;
 // Pending requests one machine may have at once.
 export const MAX_PENDING = 20;
 const MAX_BODY = 4 * 1024;
+// Older receivers must refuse to approve targeted rows as whole-check waivers.
+const targetPrefix = "browser-exception:";
+const requestCheck = (id: string) => id.startsWith(targetPrefix) ? id.slice(targetPrefix.length) : id;
 
 export type RequestStatus = "pending" | "approved" | "rejected" | "expired" | "revoked";
 
@@ -104,15 +107,16 @@ export async function handleWaiverRequests(req: Request, env: Env, now = new Dat
   const day = today(now);
   // One statement: the limits and the insert cannot race another request.
   // Expired requests (pending, end date passed) neither count nor block.
+  const storedCheck = targeted ? targetPrefix + check : check;
   const row = await db.prepare(
     `INSERT INTO waiver_requests (install_id, check_id, until, reason, accept_risk, status, created_at, target_kind, target_id)
      SELECT ?1, ?2, ?3, ?4, 1, 'pending', ?5, ?8, ?9
      WHERE NOT EXISTS (SELECT 1 FROM waiver_requests WHERE install_id = ?1 AND check_id = ?2 AND target_kind = ?8 AND target_id = ?9 AND status = 'pending' AND until >= ?7)
        AND (SELECT COUNT(*) FROM waiver_requests WHERE install_id = ?1 AND status = 'pending' AND until >= ?7) < ?6
      RETURNING id`,
-  ).bind(m.install_id, check, until, reason, ts, MAX_PENDING, day, kind, item).first<{ id: number }>();
+  ).bind(m.install_id, storedCheck, until, reason, ts, MAX_PENDING, day, kind, item).first<{ id: number }>();
   if (!row) {
-    const dup = await db.prepare("SELECT 1 FROM waiver_requests WHERE install_id = ? AND check_id = ? AND target_kind = ? AND target_id = ? AND status = 'pending' AND until >= ?").bind(m.install_id, check, kind, item, day).first();
+    const dup = await db.prepare("SELECT 1 FROM waiver_requests WHERE install_id = ? AND check_id = ? AND target_kind = ? AND target_id = ? AND status = 'pending' AND until >= ?").bind(m.install_id, storedCheck, kind, item, day).first();
     return dup
       ? bad(`A waiver of ${check} is already waiting for IT's decision.`, 409, "already_requested")
       : bad(`This machine already has ${MAX_PENDING} waiver requests waiting for IT's decision.`, 409, "too_many");
@@ -158,8 +162,8 @@ export async function decideWaiverRequest(
       WHERE id = ? AND install_id = ? AND status = 'approved' AND target_kind <> '' AND revoked_at IS NULL
       RETURNING check_id`).bind(ts, requestId, id).first<{ check_id: string }>();
     if (!row) return { status: 404, error: msg("err.noSuchWaiverRequest") };
-    await audit(env, who, "waiver_request.revoke", id, { ...extra, request: requestId, check: row.check_id });
-    return { status: 200, detail: { request_id: requestId, status: "revoked", check: row.check_id } };
+    await audit(env, who, "waiver_request.revoke", id, { ...extra, request: requestId, check: requestCheck(row.check_id) });
+    return { status: 200, detail: { request_id: requestId, status: "revoked", check: requestCheck(row.check_id) } };
   }
 
   const pending = await db.prepare(`SELECT target_kind, target_id, check_id, until FROM waiver_requests
@@ -183,7 +187,7 @@ export async function decideWaiverRequest(
     if (!applied) return { status: 404, error: msg("err.noSuchWaiverRequest") };
     const target = targetDetail({ ...pending, approved_until: approvedUntil });
     await audit(env, who, "waiver_request.approve", id, { ...extra, request: requestId, ...target, note: noteText });
-    return { status: 200, detail: { request_id: requestId, status: "approved", check: pending.check_id, until, ...target } };
+    return { status: 200, detail: { request_id: requestId, status: "approved", check: requestCheck(pending.check_id), until, ...target } };
   }
 
   const claimed = await db.prepare(
@@ -193,8 +197,8 @@ export async function decideWaiverRequest(
     .first<{ check_id: string; until: string }>();
   if (!claimed) return { status: 404, error: msg("err.noSuchWaiverRequest") };
   if (decision === "reject") {
-    await audit(env, who, "waiver_request.reject", id, { request: requestId, check: claimed.check_id, until: claimed.until, note: noteText, ...extra });
-    return { status: 200, detail: { request_id: requestId, status: "rejected", check: claimed.check_id, until: claimed.until } };
+    await audit(env, who, "waiver_request.reject", id, { request: requestId, check: requestCheck(claimed.check_id), until: claimed.until, note: noteText, ...extra });
+    return { status: 200, detail: { request_id: requestId, status: "rejected", check: requestCheck(claimed.check_id), until: claimed.until } };
   }
   const unclaim = () => db.prepare("UPDATE waiver_requests SET status = 'pending', decided_at = NULL, decided_by = NULL, decision_note = '' WHERE id = ? AND status = 'approved' AND waiver_id IS NULL").bind(requestId).run();
   const reason = noteText || `Requested from the machine (request #${requestId})`;
@@ -225,7 +229,7 @@ export async function machineWaiverRequests(env: Env, id: string, now = new Date
        OR (status = 'pending' AND until >= ?2)
        OR (target_kind <> '' AND status = 'approved' AND revoked_at IS NULL AND (approved_until IS NULL OR approved_until >= ?2))
      ) ORDER BY ${shownStatus(2)} <> 'pending', id DESC`,
-  ).bind(id, today(now)).all<WaiverRequestRow>()).results;
+  ).bind(id, today(now)).all<WaiverRequestRow>()).results.map((r) => ({ ...r, check_id: requestCheck(r.check_id) }));
 }
 
 // For MCP get_machine and GET /api/v1/machines/{id}: the requester's reason under "untrusted".
@@ -283,7 +287,7 @@ export async function pendingRequests(env: Env, limit: number, scope?: Scope, no
     `SELECT w.id, w.install_id, w.check_id, w.target_kind, w.target_id, w.until, w.reason, w.created_at, e.email, e.hostname
      FROM waiver_requests w JOIN enrollments e ON e.install_id = w.install_id
      WHERE w.status = 'pending' AND w.until >= ?3 AND e.revoked_at IS NULL AND ${machineIn("w.install_id", 1, scope)} ORDER BY w.id LIMIT ?2`,
-  ).bind(scopeBind(scope), limit, today(now)).all<{ id: number; install_id: string; check_id: string; target_kind: string; target_id: string; until: string; reason: string; created_at: string; email: string; hostname: string }>()).results;
+  ).bind(scopeBind(scope), limit, today(now)).all<{ id: number; install_id: string; check_id: string; target_kind: string; target_id: string; until: string; reason: string; created_at: string; email: string; hostname: string }>()).results.map((r) => ({ ...r, check_id: requestCheck(r.check_id) }));
 }
 
 export function pendingRequestsNote(L: I18n, n: number): Html | string {

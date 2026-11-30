@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { prune } from "../src/alerts";
 import { forgetMachine } from "../src/dashboard";
 import { machineDetail } from "../src/fleet";
+import { machineAction } from "../src/portal";
 import { decideWaiverRequest } from "../src/waiverrequests";
 import { adminGet, adminPost, BASE, call, enrolled, env, getPolicy, post, report } from "./helpers";
 
@@ -261,6 +262,12 @@ describe("browser exception requests", () => {
     const res = await request(extension);
     expect(res.status).toBe(201);
     const { request_id } = await res.json<{ request_id: number }>();
+    const storedCheck = await env.DB.prepare("SELECT check_id FROM waiver_requests WHERE id = ?")
+      .bind(request_id).first<string>("check_id");
+    expect(storedCheck).toBe("browser-exception:extensions");
+    // An old worker would pass the stored check directly to machineAction.
+    const legacy = await machineAction(env, "admin token", m.install_id, "waivers", { check: storedCheck ?? undefined, until: day(30), reason: "test" });
+    expect(legacy.status).toBe(400);
     expect((await request(extension)).status).toBe(409);
     expect((await request({ ...extension, target_kind: "allow-unpacked" })).status).toBe(201);
     expect((await request({ ...extension, target_id: "b".repeat(32) })).status).toBe(201);
