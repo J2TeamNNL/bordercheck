@@ -295,5 +295,8 @@ describe("/passed: what a machine that qualifies sees, behind its own Access app
     const body = await res.text();
     expect(body).toContain("This device qualifies for access");
     expect(body).toContain("&lt;b&gt;an&lt;/b&gt;@domain.com");
+    const viaTest = await call(new Request(`${BASE}/test`, { headers: { "cf-access-jwt-assertion": await jwt(person()) } }), { ...env, ...P });
+    expect(viaTest.status).toBe(200);
+    expect((await call(new Request(`${BASE}/test`), { ...env, ...P })).status).toBe(404);
   });
 });

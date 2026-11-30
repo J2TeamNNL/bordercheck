@@ -312,7 +312,8 @@ export default {
     if (path === "/mcp") return handleMcp(req, env);
     if (path === "/posture/cloudflare") return handlePosture(req, env);
     if (path === "/blocked") return blockedPage(req, env, L);
-    if (path === "/passed") return passedPage(req, env, L);
+    // /test: the same page under the name to hand people ("try this link"); one Access application covers both paths.
+    if (path === "/passed" || path === "/test") return passedPage(req, env, L);
     if (path === API_BASE || path.startsWith(API_BASE + "/")) return handleApi(req, env);
     if (path === "/healthz") return new Response("ok\n", { headers: { "cache-control": "no-store" } });
     if ((path === "/favicon.svg" || path === "/favicon.ico") && (req.method === "GET" || req.method === "HEAD")) {
