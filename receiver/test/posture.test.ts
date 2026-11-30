@@ -251,6 +251,13 @@ describe("/blocked: where an Access application sends a refused person", () => {
     expect(en).toContain("This device does not yet qualify for access");
   });
 
+  it("carries the folded Mac instructions for the keychain password prompt", async () => {
+    const t = await (await call(new Request(`${BASE}/blocked`, { headers: { cookie: "bc_lang=vi" } }), { ...env, ...E })).text();
+    expect(t).toContain("<details");
+    expect(t).toContain("Imported Private Key");
+    expect(t).toContain("Allow all applications to access this item");
+  });
+
   it("only answers GET", async () => {
     expect((await call(new Request(`${BASE}/blocked`, { method: "POST" }), { ...env, ...E })).status).toBe(405);
   });

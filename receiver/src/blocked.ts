@@ -47,6 +47,15 @@ const mtlsHost = (env: Env) => (/^[a-z0-9.-]{1,253}$/.test(env.BLOCKED_MTLS_HOST
 // seesCert: this request came in on the hostname where browsers present the certificate.
 const seesCert = (req: Request, env: Env) => !!mtlsHost(env) && new URL(req.url).hostname === mtlsHost(env);
 
+// macKeychain: Cloudflare's client puts the device certificate in the macOS
+// System keychain, where a browser needs an administrator's name and password
+// every time it uses the key, with no "Always Allow". Opening the key to all
+// applications, once, ends that. Folded: only Mac users with the prompt need it.
+const macKeychain = (L: I18n) =>
+  html`<details class="alt"><summary>${L.t("mac.summary")}</summary><div><p class="muted small">${L.t("mac.lead")}</p><ol class="steps">${(["mac.s1", "mac.s2", "mac.s3", "mac.s4", "mac.s5", "mac.s6"] as const).map(
+    (k) => html`<li><span>${L.t(k)}</span></li>`,
+  )}</ol><p class="muted small">${L.t("mac.cancelled")}</p></div></details>`;
+
 export function blockedPage(req: Request, env: Env, L: I18n): Response {
   if (!env.POSTURE_ACCESS_AUD || !env.ACCESS_TEAM_DOMAIN) return json({ error: "not found" }, 404);
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
@@ -69,7 +78,7 @@ export function blockedPage(req: Request, env: Env, L: I18n): Response {
   const body = html`<div class="blocked"><div class="head"><span class="mark lg">${MARK}</span><p class="eyebrow">${L.t("blocked.eyebrow")}</p></div><h1>${L.t("blocked.h1")}</h1>
 <p class="lead">${L.t(cert ? "blocked.leadSeen" : "blocked.lead")}</p>
 ${found}<div class="panel"><ol class="steps">${step(1, L.t("blocked.warp"))}${step(2, L.t("blocked.cert"))}${step(3, L.t("blocked.check"))}${step(4, L.t("blocked.send"))}${step(5, L.t("blocked.account"))}</ol></div>
-${diagnose}<p class="muted small">${L.t("blocked.help")}</p></div>`;
+${diagnose}${macKeychain(L)}<p class="muted small">${L.t("blocked.help")}</p></div>`;
   // 403: this is what the person got instead of the application.
   return page(layout(L, L.s("blocked.title"), null, body), 403);
 }
@@ -95,6 +104,6 @@ export async function passedPage(req: Request, env: Env, L: I18n, now = Date.now
   const body = html`<div class="blocked"><div class="status-mark s-pass">${GLYPH_OK}</div><p class="eyebrow">${L.t("blocked.eyebrow")}</p><h1>${L.t("passed.h1")}</h1>
 <p class="lead">${L.t("passed.lead", { email })}</p>
 ${cert?.state === "ok" ? html`<p class="muted small">${L.t("passed.device", { device: cert.device })}</p>` : ""}
-<p class="muted small">${L.t("passed.keep")}</p></div>`;
+<p class="muted small">${L.t("passed.keep")}</p>${macKeychain(L)}</div>`;
   return page(layout(L, L.s("passed.title"), null, body));
 }

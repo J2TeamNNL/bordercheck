@@ -363,6 +363,15 @@ A device scores 0 though the person has BorderCheck:
 - **Different email.** WARP's user and the BorderCheck invite must be the same address (case does not matter).
 - **No serial and a different hostname.** Before v0.5.19 there is no serial; the short hostname in WARP must
   match the one in the portal. Update BorderCheck (it updates itself daily when the policy allows).
+- **On a Mac the browser asks for an administrator's name and password again and again** ("wants to use the
+  System keychain"). Cloudflare's client keeps the device certificate in the System keychain, and that prompt has
+  no "Always Allow". Once per machine: Keychain Access > System > Certificates > the certificate named by the
+  device ID > its *Imported Private Key* > Access Control > *Allow all applications to access this item* > Save
+  Changes, then quit the browser and open it again. `/blocked` and `/test` carry these steps, folded. A person
+  who pressed Cancel or Deny is sent no certificate prompt again until the browser is quit completely.
+- **`kubectl`, a CLI or another non-browser client gets a 302.** It cannot present the device certificate, so a
+  policy that requires the posture rule refuses it. Leave the requirement off applications used that way
+  (Rancher, `cloudflared` TCP/SSH, MCP servers), or give those clients their own policy.
 - **Everyone is refused, with "MTLS Status: NONE" on Access's page.** The application's hostname is not in the
   zone's mTLS hosts ([Enforce it](#access-applications-web-apps-ssh-and-databases-behind-tunnel)).
 - **Past the grace.** The machine page in the portal shows each check's "since".
