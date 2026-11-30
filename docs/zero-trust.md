@@ -41,7 +41,7 @@ admin, not MCP), and the portal leaves the section out of the policy it sends to
 
 **Matching a device to a machine.** By hardware serial number (BorderCheck v0.5.19 and later send it); a device
 whose serial matches no machine is matched by the email the person was invited with and the short hostname
-(`Ans-MacBook-Pro` = `ans-macbook-pro.local`). Several machines matching one device: the lowest score wins.
+(`Ans-MacBook-Pro` = `ans-macbook-pro.local`). Several installs matching one device (BorderCheck installed again on the same computer): the one that reported last counts.
 So people must sign in to WARP with the **same email** their BorderCheck invite was sent to.
 
 ## What you need

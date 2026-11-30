@@ -127,6 +127,18 @@ describe("device posture for Cloudflare Zero Trust", () => {
     expect((await ask([dev("d", { serial_number: "C02S" })])).body.result.d.score).toBe(90); // 30 days for a warning
   });
 
+  it("installed again on the same computer: the install that reported last counts, not the one left behind", async () => {
+    stubCerts();
+    const old = await enrolled("an@domain.com", "Dev");
+    const again = await enrolled("an@domain.com", "Dev");
+    await post(report(host("C02AGAIN"), [result("firewall", "fail", { severity: "high" })]), { token: old.token });
+    await env.DB.prepare("UPDATE checks SET since = '2020-01-01T00:00:00Z' WHERE install_id = ?").bind(old.install_id).run();
+    await env.DB.prepare("UPDATE machines SET last_seen = ? WHERE install_id = ?").bind(new Date(Date.now() - 3600_000).toISOString(), old.install_id).run();
+    expect((await ask([dev("d", { serial_number: "C02AGAIN" })])).body.result.d.score).toBe(0);
+    await post(report(host("C02AGAIN"), [result("firewall", "pass")]), { token: again.token });
+    expect((await ask([dev("d", { serial_number: "C02AGAIN" })])).body.result.d.score).toBe(100);
+  });
+
   it("the serial from enrollment counts before the first report: still 0 (never reported)", async () => {
     stubCerts();
     const m = await enrolled("an@domain.com", "Dev");

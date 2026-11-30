@@ -21,7 +21,8 @@
 //
 // Matching: by hardware serial number (the client sends it from v0.5.19);
 // a device whose serial matches no machine is matched by email and short
-// hostname instead. Several machines matching: the lowest score wins.
+// hostname instead. Several installs matching one device (BorderCheck was
+// installed again on it): the one that reported last counts.
 //
 // Scores: 100 compliant; 90 warnings or errors only, within the role's
 // access.warn_grace (7 days) of when they began; 70 a check fails, within
@@ -53,6 +54,7 @@ interface Candidate {
   serial: string | null;
   revoked_at: string | null;
   last_seen: string | null;
+  enrolled_at: string | null;
   fail: number | null;
   warn: number | null;
   error: number | null;
@@ -121,7 +123,7 @@ export async function handlePosture(req: Request, env: Env, now = new Date()): P
     ? (
         await env.DB.prepare(
           `SELECT e.install_id, e.email, COALESCE(m.hostname, e.hostname) AS hostname, COALESCE(m.serial, e.serial) AS serial,
-                  e.revoked_at, m.last_seen, m.fail, m.warn, m.error, m.compromised_since, r.policy,
+                  e.revoked_at, m.last_seen, e.enrolled_at, m.fail, m.warn, m.error, m.compromised_since, r.policy,
                   (SELECT MIN(c.since) FROM checks c WHERE c.install_id = e.install_id AND c.status = 'fail') AS failing_since,
                   (SELECT MIN(c.since) FROM checks c WHERE c.install_id = e.install_id AND c.status IN ('warn', 'error')) AS attention_since
            FROM enrollments e LEFT JOIN machines m ON m.install_id = e.install_id LEFT JOIN roles r ON r.id = e.role_id
@@ -141,7 +143,11 @@ export async function handlePosture(req: Request, env: Env, now = new Date()): P
   const result: Record<string, { s2s_id: string; score: number }> = {};
   for (const d of devices) {
     const found = (d.serial && bySerial.get(d.serial)) || (d.email && d.host && byEmailHost.get(`${d.email}\u0000${d.host}`)) || [];
-    const score = found.length ? Math.min(...found.map((c) => postureScore(c, env, now))) : 0;
+    // A reinstall leaves the old install behind with its old failures: the
+    // install heard from last is what the computer runs now.
+    const at = (c: Candidate) => c.last_seen ?? c.enrolled_at ?? "";
+    const latest = found.reduce<Candidate | null>((a, c) => (!a || at(c) > at(a) ? c : a), null);
+    const score = latest ? postureScore(latest, env, now) : 0;
     result[d.device_id] = { s2s_id: "", score };
   }
   return json({ result }, 200, { "cache-control": "no-store" });
