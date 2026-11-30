@@ -77,3 +77,25 @@ Do not change the client's mode or settings, and do not run `warp-cli mode`: Pos
 organisation once the client is registered to the team (`warp-cli settings` then shows `Mode: PostureOnly`,
 usually within a minute). Before registration there is nothing that sets it. If the mode stays different, tell
 the person to ask IT.
+
+## macOS: the browser keeps asking for an administrator password
+
+In Posture only mode the client keeps this computer's certificate in the System keychain, and its private key is
+open to the client only. A browser that presents the certificate to an Access application is then asked for an
+administrator's name and password every time ("wants to use the System keychain"), with no "Always Allow".
+
+Run this once:
+
+```sh
+bordercheck warp-key
+```
+
+macOS asks for an administrator's name and password, once. The command then sets the key to *Allow all
+applications to access this item*, the same change you can make by hand in Keychain Access (System >
+Certificates > the certificate named with a long device ID > *Imported Private Key* > Access Control). It
+touches only the private key of certificates issued by Cloudflare and named like a device ID, and is the one
+BorderCheck command that changes something outside BorderCheck's own files. Afterwards quit the browser
+completely (Cmd+Q) and open it again: it only asks you to choose the certificate.
+
+The `warp` check reports this as a low warning until it is done. It comes back when the client issues a new
+certificate (a new enrollment).

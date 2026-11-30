@@ -84,11 +84,18 @@ func gatherWarp(ctx context.Context) warpFacts {
 	}
 	f := parseWarp(run("status"), run("registration", "show"), run("settings"))
 	if runtime.GOOS == "darwin" && strings.EqualFold(f.Mode, "PostureOnly") {
-		// Reads access control lists only (no secrets, no prompt, nothing changed).
-		out, _ := sysx.RunFor(ctx, 10*time.Second, "/usr/bin/security", "dump-keychain", "-a", "/Library/Keychains/System.keychain")
-		f.KeyAsks = warpKeyAsks(out)
+		f.KeyAsks = WarpKeyAsks(ctx)
 	}
 	return f
+}
+
+// WarpKeyAsks reports whether, on this Mac, browsers are asked for an
+// administrator's password to use the client's certificate. It reads the
+// System keychain's access control lists only: no secrets, no prompt, nothing
+// changed.
+func WarpKeyAsks(ctx context.Context) bool {
+	out, _ := sysx.RunFor(ctx, 10*time.Second, "/usr/bin/security", "dump-keychain", "-a", "/Library/Keychains/System.keychain")
+	return warpKeyAsks(out)
 }
 
 // warpKeyTeam is the partition the Cloudflare One client puts on its key (Cloudflare's Apple team).

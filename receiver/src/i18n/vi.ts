@@ -101,6 +101,7 @@ export const vi: Catalog = {
   "passed.keep": "Để giữ được như vậy, hãy sửa những gì BorderCheck báo trong vài ngày: mục không đạt để lâu hoặc cảnh báo cũ sẽ làm máy mất quyền truy cập.",
   "mac.summary": "Trên Mac, trình duyệt cứ hỏi mật khẩu quản trị?",
   "mac.lead": "Cloudflare cất chứng chỉ của máy này trong keychain System, nên trình duyệt hỏi mỗi lần dùng tới. Làm một lần như sau (cần mật khẩu quản trị, chỉ một lần):",
+  "mac.cmd": "Nhanh nhất: chạy [code]bordercheck warp-key[/code] trong terminal (BorderCheck 0.5.26 trở lên); lệnh hỏi mật khẩu quản trị một lần rồi tự làm các bước dưới đây. Làm tay:",
   "mac.s1": "Mở [b]Keychain Access[/b] (tìm bằng Spotlight) và chọn [b]System[/b] ở cột trái.",
   "mac.s2": "Mở tab [b]Certificates[/b], tìm chứng chỉ có tên là một dãy ID thiết bị dài, ví dụ [code]01a1ef3c-bb78-…[/code]. Bấm mũi tên bên cạnh nó.",
   "mac.s3": "Bấm đúp vào [b]Imported Private Key[/b], dòng nằm dưới chứng chỉ.",

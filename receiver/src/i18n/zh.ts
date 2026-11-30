@@ -100,6 +100,7 @@ export const zh: Catalog = {
   "passed.keep": "要保持这一状态，请在几天内修复 BorderCheck 报告的问题：长期未修复的未通过项目或旧警告会让这台电脑失去访问权限。",
   "mac.summary": "在 Mac 上，浏览器反复要求输入管理员密码？",
   "mac.lead": "Cloudflare 把这台电脑的证书存放在 System 钥匙串中，所以浏览器每次使用都会询问。只需操作一次（需要输入一次管理员密码）：",
+  "mac.cmd": "最快的方法：在终端运行 [code]bordercheck warp-key[/code]（BorderCheck 0.5.26 或更高版本）；它会询问一次管理员密码，并替你完成以下步骤。手动操作：",
   "mac.s1": "打开 [b]Keychain Access[/b]（钥匙串访问，可用 Spotlight 搜索），在左栏选择 [b]System[/b]。",
   "mac.s2": "打开 [b]Certificates[/b] 标签页，找到名称为一长串设备 ID 的证书，例如 [code]01a1ef3c-bb78-…[/code]，点击它旁边的箭头。",
   "mac.s3": "双击证书下方的 [b]Imported Private Key[/b]。",

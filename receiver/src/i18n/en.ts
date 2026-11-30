@@ -112,6 +112,7 @@ export const en = {
   "passed.keep": "To keep it that way, fix what BorderCheck reports within a few days: an unfixed fail or an old warning takes access away.",
   "mac.summary": "On a Mac, the browser keeps asking for an administrator password?",
   "mac.lead": "Cloudflare keeps this computer's certificate in the System keychain, so the browser asks every time it uses it. Do this once (it needs an administrator password, one time):",
+  "mac.cmd": "Quickest: run [code]bordercheck warp-key[/code] in a terminal (BorderCheck 0.5.26 or later); it asks for the administrator password once and does the steps below for you. By hand:",
   "mac.s1": "Open [b]Keychain Access[/b] (search for it with Spotlight) and choose [b]System[/b] in the left column.",
   "mac.s2": "Open the [b]Certificates[/b] tab and find the certificate whose name is a long device ID, such as [code]01a1ef3c-bb78-…[/code]. Click the arrow next to it.",
   "mac.s3": "Double-click [b]Imported Private Key[/b], the line under the certificate.",

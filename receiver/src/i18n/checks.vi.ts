@@ -585,7 +585,7 @@ export const checksVi: CheckCatalog = {
   "warp.teamUnknown": "Client không cho biết nó đăng nhập vào team nào.",
   "warp.modeUnknown": "Client không cho biết nó chạy ở chế độ nào.",
   "warp.keyAsks": "Trình duyệt sẽ hỏi tên và mật khẩu quản trị mỗi lần dùng chứng chỉ Cloudflare của máy này: khoá riêng của nó trong keychain System chưa được mở cho các ứng dụng.",
-  "warp.fix.mac.key": "Làm một lần, cần mật khẩu quản trị: mở Keychain Access, chọn System, mở tab Certificates, bấm mũi tên cạnh chứng chỉ có tên là một dãy ID thiết bị dài, bấm đúp vào Imported Private Key bên dưới, rồi trong Access Control chọn Allow all applications to access this item và bấm Save Changes. Thoát hẳn trình duyệt rồi mở lại.",
+  "warp.fix.mac.key": "Chạy [code]bordercheck warp-key[/code]: lệnh này hỏi tên và mật khẩu quản trị một lần. Hoặc làm tay: mở Keychain Access, chọn System, mở tab Certificates, bấm mũi tên cạnh chứng chỉ có tên là một dãy ID thiết bị dài, bấm đúp vào Imported Private Key bên dưới, rồi trong Access Control chọn Allow all applications to access this item và bấm Save Changes. Thoát hẳn trình duyệt rồi mở lại.",
   "warp.fix.mac.install": "Cài Cloudflare One client: [code]brew install --cask cloudflare-warp[/code], hoặc tải từ https://one.one.one.one/ rồi mở từ Applications.",
   "warp.fix.win.install": "Cài Cloudflare One client: [code]winget install Cloudflare.Warp[/code], hoặc tải từ https://one.one.one.one/ rồi chạy bộ cài.",
   "warp.fix.linux.install": "Cài gói cloudflare-warp: https://pkg.cloudflareclient.com/ có hướng dẫn cho từng bản phân phối.",

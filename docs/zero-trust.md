@@ -365,7 +365,8 @@ A device scores 0 though the person has BorderCheck:
   match the one in the portal. Update BorderCheck (it updates itself daily when the policy allows).
 - **On a Mac the browser asks for an administrator's name and password again and again** ("wants to use the
   System keychain"). Cloudflare's client keeps the device certificate in the System keychain, and that prompt has
-  no "Always Allow". Once per machine: Keychain Access > System > Certificates > the certificate named by the
+  no "Always Allow". Once per machine: `bordercheck warp-key` (v0.5.26; it asks for an administrator's password
+  once, and the `warp` check warns, low, until it is done), or by hand: Keychain Access > System > Certificates > the certificate named by the
   device ID > its *Imported Private Key* > Access Control > *Allow all applications to access this item* > Save
   Changes, then quit the browser and open it again. `/blocked` and `/test` carry these steps, folded. A person
   who pressed Cancel or Deny is sent no certificate prompt again until the browser is quit completely.

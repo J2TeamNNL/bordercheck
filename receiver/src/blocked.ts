@@ -52,7 +52,7 @@ const seesCert = (req: Request, env: Env) => !!mtlsHost(env) && new URL(req.url)
 // every time it uses the key, with no "Always Allow". Opening the key to all
 // applications, once, ends that. Folded: only Mac users with the prompt need it.
 const macKeychain = (L: I18n) =>
-  html`<details class="alt"><summary>${L.t("mac.summary")}</summary><div><p class="muted small">${L.t("mac.lead")}</p><ol class="steps">${(["mac.s1", "mac.s2", "mac.s3", "mac.s4", "mac.s5", "mac.s6"] as const).map(
+  html`<details class="alt"><summary>${L.t("mac.summary")}</summary><div><p class="muted small">${L.t("mac.lead")}</p><p class="muted small">${L.t("mac.cmd")}</p><ol class="steps">${(["mac.s1", "mac.s2", "mac.s3", "mac.s4", "mac.s5", "mac.s6"] as const).map(
     (k) => html`<li><span>${L.t(k)}</span></li>`,
   )}</ol><img class="shot" src="/img/keychain-key.webp" width="1068" height="777" loading="lazy" alt="${L.s("mac.imgAlt")}"><p class="muted small">${L.t("mac.cancelled")}</p></div></details>`;
 

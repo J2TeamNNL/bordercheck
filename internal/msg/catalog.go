@@ -754,7 +754,8 @@ var Catalog = map[string]Entry{
 	"warp.fix.logout":        s("Leave the other team first: [code]warp-cli registration delete[/code]."),
 	"warp.fix.cannotConnect": s("Open Cloudflare WARP to see the error. If it stays, send IT what it says: an error about the mTLS identity or the certificate is a setting of the organisation, not of this computer."),
 	"warp.fix.guide":         s("Step by step, with pictures: https://github.com/ptrinh/BorderCheck/blob/main/docs/warp.md (for you or your AI assistant)."),
-	"warp.fix.mac.key": s("Once, with an administrator's password: open Keychain Access, choose System, " +
+	"warp.fix.mac.key": s("Run [code]bordercheck warp-key[/code]: it asks for an administrator's name and password once. " +
+		"Or by hand: open Keychain Access, choose System, " +
 		"open Certificates, click the arrow next to the certificate named with a long device ID, double-click " +
 		"Imported Private Key under it, and in Access Control choose Allow all applications to access " +
 		"this item, then Save Changes. Quit the browser completely and open it again."),
