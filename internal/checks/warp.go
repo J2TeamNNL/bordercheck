@@ -34,6 +34,11 @@ type warpFacts struct {
 	Status     string // the status as the client says it, for evidence
 	Reason     string // why it is not connected, as the client says it
 	Mode       string // the service mode as the client says it (PostureOnly, WarpWithDnsOverHttps…); "" when not said
+	// KeyAsks: macOS, Posture only mode. The client keeps the device
+	// certificate's private key in the System keychain; unless the key is open
+	// to all applications, a browser asks for an administrator's name and
+	// password every time it uses it. False also when it could not be told.
+	KeyAsks bool
 }
 
 func warp(p policy.Warp) func(context.Context) check.Result {
@@ -77,7 +82,35 @@ func gatherWarp(ctx context.Context) warpFacts {
 		}
 		return out
 	}
-	return parseWarp(run("status"), run("registration", "show"), run("settings"))
+	f := parseWarp(run("status"), run("registration", "show"), run("settings"))
+	if runtime.GOOS == "darwin" && strings.EqualFold(f.Mode, "PostureOnly") {
+		// Reads access control lists only (no secrets, no prompt, nothing changed).
+		out, _ := sysx.RunFor(ctx, 10*time.Second, "/usr/bin/security", "dump-keychain", "-a", "/Library/Keychains/System.keychain")
+		f.KeyAsks = warpKeyAsks(out)
+	}
+	return f
+}
+
+// warpKeyTeam is the partition the Cloudflare One client puts on its key (Cloudflare's Apple team).
+const warpKeyTeam = "teamid:68WVV388M8"
+
+var warpKeyAppsRe = regexp.MustCompile(`(?m)^\s*authorizations \(\d+\):.*\bsign\b.*\n(?:.*\n){0,2}?\s*applications(?: \((\d+)\))?:`)
+
+// warpKeyAsks reads `security dump-keychain -a` of the System keychain: the
+// client's private key (class 0x00000010, marked with its team or listing the
+// client as an application) is restricted when the entry that allows signing
+// names applications; "applications: <null>" is any application. No such key,
+// or output it cannot read: false.
+func warpKeyAsks(dump string) bool {
+	for _, item := range strings.Split(dump, "keychain: ")[1:] {
+		if !strings.Contains(item, "class: 0x00000010") || !(strings.Contains(item, warpKeyTeam) || strings.Contains(item, "CloudflareWARP")) {
+			continue
+		}
+		if m := warpKeyAppsRe.FindStringSubmatch(item); m != nil && m[1] != "" {
+			return true
+		}
+	}
+	return false
 }
 
 var (
@@ -126,7 +159,7 @@ func parseWarp(status, registration, settings string) warpFacts {
 // warpFixes are the fix texts by OS and finding.
 var warpFixes = map[string]map[string]string{
 	"mac": {"install": "warp.fix.mac.install", "enroll": "warp.fix.mac.enroll",
-		"start": "warp.fix.mac.start", "connect": "warp.fix.mac.connect"},
+		"start": "warp.fix.mac.start", "connect": "warp.fix.mac.connect", "key": "warp.fix.mac.key"},
 	"win": {"install": "warp.fix.win.install", "enroll": "warp.fix.win.enroll",
 		"start": "warp.fix.win.start", "connect": "warp.fix.win.connect"},
 	"linux": {"install": "warp.fix.linux.install", "enroll": "warp.fix.linux.enroll",
@@ -177,6 +210,9 @@ func evalWarp(f warpFacts, p policy.Warp, goos string) check.Result {
 	case p.PostureOnly && f.Mode != "" && !strings.EqualFold(f.Mode, "PostureOnly"):
 		return warn(check.Low, msg.P("warp.notPostureOnly", "mode", f.Mode), msg.Text{msg.P("warp.fix.mode")},
 			"mode: "+f.Mode)
+	case p.PostureOnly && f.KeyAsks && goos == "darwin":
+		return warn(check.Low, msg.P("warp.keyAsks"), msg.Text{msg.P(warpFixes[osKey]["key"])},
+			"System keychain: the certificate's private key is not open to all applications")
 	}
 	ok := msg.Text{msg.P("warp.ok", "team", team)}
 	if f.Org == "" {

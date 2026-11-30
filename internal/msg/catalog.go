@@ -729,9 +729,11 @@ var Catalog = map[string]Entry{
 		"until it is on."),
 	"warp.cannotConnect":  s("The Cloudflare One client (WARP) is on but not connected (status {status}: {reason})."),
 	"warp.notPostureOnly": s("The Cloudflare One client (WARP) runs in {mode} mode, not Posture only."),
-	"warp.ok":             s("The Cloudflare One client (WARP) is signed in to {team} and connected."),
-	"warp.teamUnknown":    s("The client did not say which team it is signed in to."),
-	"warp.modeUnknown":    s("The client did not say which mode it runs in."),
+	"warp.keyAsks": s("Browsers will ask for an administrator's name and password each time they use this " +
+		"computer's Cloudflare certificate: its private key in the System keychain is not open to applications."),
+	"warp.ok":          s("The Cloudflare One client (WARP) is signed in to {team} and connected."),
+	"warp.teamUnknown": s("The client did not say which team it is signed in to."),
+	"warp.modeUnknown": s("The client did not say which mode it runs in."),
 	"warp.fix.mac.install": s("Install the Cloudflare One client: [code]brew install --cask cloudflare-warp[/code], " +
 		"or download it from https://one.one.one.one/ and open it from Applications."),
 	"warp.fix.win.install": s("Install the Cloudflare One client: [code]winget install Cloudflare.Warp[/code], or " +
@@ -752,7 +754,11 @@ var Catalog = map[string]Entry{
 	"warp.fix.logout":        s("Leave the other team first: [code]warp-cli registration delete[/code]."),
 	"warp.fix.cannotConnect": s("Open Cloudflare WARP to see the error. If it stays, send IT what it says: an error about the mTLS identity or the certificate is a setting of the organisation, not of this computer."),
 	"warp.fix.guide":         s("Step by step, with pictures: https://github.com/ptrinh/BorderCheck/blob/main/docs/warp.md (for you or your AI assistant)."),
-	"warp.fix.mode":          s("There is nothing to set on this computer: the mode comes from your organisation once the client is signed in to its team, usually within a minute. If it stays, tell IT."),
+	"warp.fix.mac.key": s("Once, with an administrator's password: open Keychain Access, choose System, " +
+		"open Certificates, click the arrow next to the certificate named with a long device ID, double-click " +
+		"Imported Private Key under it, and in Access Control choose Allow all applications to access " +
+		"this item, then Save Changes. Quit the browser completely and open it again."),
+	"warp.fix.mode": s("There is nothing to set on this computer: the mode comes from your organisation once the client is signed in to its team, usually within a minute. If it stays, tell IT."),
 
 	// ---- secrets: likely sample keys (checks.secrets.sample_rules) ----
 	"samples.more": pl("1 more looks like a sample key.", "{n} more look like sample keys."),

@@ -135,3 +135,66 @@ func TestEvalWarp(t *testing.T) {
 		t.Errorf("enroll fix names the team: %q", r.Fix)
 	}
 }
+
+// The System keychain's access control lists, as `security dump-keychain -a`
+// prints them: the client's key as the client leaves it (signing only for
+// CloudflareWARP), and after "Allow all applications to access this item".
+const warpKeyDumpHead = `keychain: "/Library/Keychains/System.keychain"
+version: 256
+class: 0x0000000F 
+attributes:
+    0x00000001 <blob>="com.apple.systemdefault"
+access: 2 entries
+    entry 0:
+        authorizations (1): any
+        dont-require-password
+        description: <NULL>
+        applications: <null>
+keychain: "/Library/Keychains/System.keychain"
+version: 256
+class: 0x00000010 
+attributes:
+    0x00000001 <blob>="Imported Private Key"
+access: 4 entries
+    entry 0:
+        authorizations (1): encrypt
+        dont-require-password
+        description: Imported Private Key
+        applications: <null>
+    entry 1:
+        authorizations (6): decrypt derive export_clear export_wrapped mac sign
+        dont-require-password
+        description: Imported Private Key
+`
+
+const warpKeyDumpTail = `    entry 2:
+        authorizations (1): partition_id
+        dont-require-password
+        description: teamid:68WVV388M8
+        applications: <null>
+    entry 3:
+        authorizations (1): change_acl
+        dont-require-password
+        description: Imported Private Key
+        applications (0):
+`
+
+func TestWarpKeyAsks(t *testing.T) {
+	restricted := warpKeyDumpHead + "        applications (1):\n            0: /Applications/Cloudflare WARP.app/Contents/Resources/CloudflareWARP (OK)\n" + warpKeyDumpTail
+	open := warpKeyDumpHead + "        applications: <null>\n" + warpKeyDumpTail
+	if !warpKeyAsks(restricted) {
+		t.Error("a key that names applications for signing: browsers are asked")
+	}
+	if warpKeyAsks(open) || warpKeyAsks("") || warpKeyAsks(strings.ReplaceAll(restricted, "68WVV388M8", "OTHERTEAM1")[:0]) {
+		t.Error("a key open to all applications, or no key: nothing to say")
+	}
+	f := parseWarp("Status update: Connected\n", warpRealReg, strings.Replace(warpRealSettings, "Mode: WarpWithDnsOverHttps", "Mode: PostureOnly", 1))
+	f.KeyAsks = true
+	p := policy.Warp{Team: "senprints", PostureOnly: true}
+	if r := evalWarp(f, p, "darwin"); r.Status != check.Warn || r.Severity != check.Low {
+		t.Errorf("macOS, key restricted: a low warning, got %v %v", r.Status, r.Severity)
+	}
+	if r := evalWarp(f, p, "windows"); r.Status != check.Pass {
+		t.Errorf("not macOS: no finding, got %v", r.Status)
+	}
+}

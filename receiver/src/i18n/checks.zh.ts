@@ -562,6 +562,8 @@ export const checksZh: CheckCatalog = {
   "warp.ok": "Cloudflare One 客户端（WARP）已登录到 {team} 并已连接。",
   "warp.teamUnknown": "客户端没有说明它登录的是哪个团队。",
   "warp.modeUnknown": "客户端没有说明它以哪种模式运行。",
+  "warp.keyAsks": "浏览器每次使用这台电脑的 Cloudflare 证书时都会要求输入管理员用户名和密码：它在 System 钥匙串中的私钥尚未对应用开放。",
+  "warp.fix.mac.key": "只需操作一次，需要管理员密码：打开 Keychain Access，选择 System，打开 Certificates，点击名称为一长串设备 ID 的证书旁的箭头，双击其下方的 Imported Private Key，在 Access Control 中选择 Allow all applications to access this item，然后点击 Save Changes。完全退出浏览器后重新打开。",
   "warp.fix.mac.install": "安装 Cloudflare One 客户端：[code]brew install --cask cloudflare-warp[/code]，或从 https://one.one.one.one/ 下载，然后从“应用程序”中打开。",
   "warp.fix.win.install": "安装 Cloudflare One 客户端：[code]winget install Cloudflare.Warp[/code]，或从 https://one.one.one.one/ 下载并运行安装程序。",
   "warp.fix.linux.install": "安装 cloudflare-warp 软件包：https://pkg.cloudflareclient.com/ 上有各发行版的步骤。",
