@@ -380,6 +380,10 @@ matched by hardware serial number, else by invite email and short hostname. Only
 `POSTURE_ACCESS_AUD` the path is 404. Set-up, enforcing through Access, phones,
 and rolling it out: [docs/zero-trust.md](../docs/zero-trust.md).
 
+`GET /blocked` is a page to send a refused person to (an Access application's custom deny URL): what to check
+on the machine, in their language. Access does not say who was refused or why, so the page is public, static and
+looks nothing up. 404 without `POSTURE_ACCESS_AUD`.
+
 ## MCP server: ask Claude about the fleet
 
 `/mcp` is an [MCP](https://modelcontextprotocol.io) server, so an admin can have Claude look at the fleet and

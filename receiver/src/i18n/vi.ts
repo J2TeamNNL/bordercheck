@@ -76,6 +76,18 @@ export const vi: Catalog = {
   "off.title": "Trang quản trị đang tắt",
   "off.h1": "Trang quản trị đang tắt",
   "off.lead": "Hãy cấu hình Cloudflare Access ([code]ACCESS_TEAM_DOMAIN[/code] và [code]ACCESS_AUD[/code]) hoặc secret [code]ADMIN_TOKEN[/code] dài ít nhất 16 ký tự.",
+
+  // /blocked: the page an Access application sends a refused person to
+  "blocked.title": "Bị chặn truy cập",
+  "blocked.eyebrow": "Cloudflare Access",
+  "blocked.h1": "Máy này chưa được cho vào",
+  "blocked.lead": "Ứng dụng bạn vừa mở chỉ cho vào những máy đạt kiểm tra BorderCheck. Trang này không biết lý do cụ thể của bạn, nên hãy kiểm tra lần lượt các mục dưới đây.",
+  "blocked.warp": "[b]Cloudflare One (WARP)[/b] đã cài trên máy này, đã đăng nhập bằng email công ty và đang hiện Connected.",
+  "blocked.cert": "[b]Chọn chứng chỉ[/b] khi trình duyệt hỏi: chứng chỉ có tên là một dãy ID thiết bị dài. Lỡ bấm Huỷ? Thoát hẳn trình duyệt, mở lại rồi tải lại trang.",
+  "blocked.check": "[b]Mở BorderCheck[/b]: chạy [code]bordercheck[/code] trong terminal và sửa các mục không đạt hoặc cảnh báo. Mục không đạt để quá vài ngày, hoặc cảnh báo để quá khoảng một tuần, sẽ làm máy mất quyền truy cập.",
+  "blocked.send": "[b]Gửi báo cáo mới[/b] bằng [code]bordercheck send -force[/code], chờ khoảng 10 phút rồi mở lại ứng dụng.",
+  "blocked.account": "[b]Đúng tài khoản[/b]: ứng dụng có thể chỉ cho một số email công ty vào.",
+  "blocked.help": "Vẫn bị chặn? Gửi cho IT ảnh chụp trang này và kết quả của lệnh [code]bordercheck status[/code].",
   "access.h1": "Đăng nhập qua Cloudflare Access",
   "access.lead": "Yêu cầu này không kèm token Access hợp lệ.",
   "notDone.title": "Chưa thực hiện",

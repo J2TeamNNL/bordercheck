@@ -87,6 +87,18 @@ export const en = {
   "off.title": "Dashboard off",
   "off.h1": "Dashboard is off",
   "off.lead": "Set Cloudflare Access ([code]ACCESS_TEAM_DOMAIN[/code] and [code]ACCESS_AUD[/code]) or an [code]ADMIN_TOKEN[/code] secret of at least 16 characters.",
+
+  // /blocked: the page an Access application sends a refused person to
+  "blocked.title": "Access blocked",
+  "blocked.eyebrow": "Cloudflare Access",
+  "blocked.h1": "This device was not let in",
+  "blocked.lead": "The application you opened only lets in computers that pass BorderCheck. This page cannot see which reason applies to you, so go through the list.",
+  "blocked.warp": "[b]Cloudflare One (WARP)[/b] is installed on this computer, signed in with your work email, and says Connected.",
+  "blocked.cert": "[b]Choose the certificate[/b] when the browser asks for one: the one named with a long device ID. Cancelled it? Quit the browser, open it again and reload.",
+  "blocked.check": "[b]Open BorderCheck[/b]: run [code]bordercheck[/code] in a terminal and fix what is marked fail or warn. A fail left for a few days, or a warning left for about a week, takes access away.",
+  "blocked.send": "[b]Send a new report[/b] with [code]bordercheck send -force[/code], wait about 10 minutes, then open the application again.",
+  "blocked.account": "[b]The right account[/b]: the application may only let certain work emails in.",
+  "blocked.help": "Still blocked? Send IT a screenshot of this page and of what [code]bordercheck status[/code] prints.",
   "access.h1": "Sign in through Cloudflare Access",
   "access.lead": "This request did not carry a valid Access token.",
   "notDone.title": "Not done",

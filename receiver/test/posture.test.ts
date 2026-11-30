@@ -207,3 +207,25 @@ describe("silence follows the role's report interval", () => {
     expect((await ask([dev("d", { serial_number: "C02W" })])).body.result.d.score).toBe(0);
   });
 });
+
+describe("/blocked: where an Access application sends a refused person", () => {
+  it("is not there without device posture configured", async () => {
+    expect((await call(new Request(`${BASE}/blocked`))).status).toBe(404);
+  });
+
+  it("says what to check, in the person's language, and looks nothing up", async () => {
+    const res = await call(new Request(`${BASE}/blocked`, { headers: { cookie: "bc_lang=vi" } }), { ...env, ...E });
+    expect(res.status).toBe(403);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const body = await res.text();
+    expect(body).toContain("Máy này chưa được cho vào");
+    expect(body).toContain("<code>bordercheck send -force</code>");
+    expect(body).not.toContain('href="/admin');
+    const en = await (await call(new Request(`${BASE}/blocked`), { ...env, ...E })).text();
+    expect(en).toContain("This device was not let in");
+  });
+
+  it("only answers GET", async () => {
+    expect((await call(new Request(`${BASE}/blocked`, { method: "POST" }), { ...env, ...E })).status).toBe(405);
+  });
+});

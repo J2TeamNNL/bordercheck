@@ -75,6 +75,18 @@ export const zh: Catalog = {
   "off.title": "控制台未启用",
   "off.h1": "控制台未启用",
   "off.lead": "请配置 Cloudflare Access（[code]ACCESS_TEAM_DOMAIN[/code] 和 [code]ACCESS_AUD[/code]），或设置不少于 16 个字符的 [code]ADMIN_TOKEN[/code] 密钥。",
+
+  // /blocked: the page an Access application sends a refused person to
+  "blocked.title": "访问被拦截",
+  "blocked.eyebrow": "Cloudflare Access",
+  "blocked.h1": "这台电脑未获准进入",
+  "blocked.lead": "你打开的应用只允许通过 BorderCheck 检查的电脑进入。本页无法得知你被拦截的具体原因，请逐项检查下面的内容。",
+  "blocked.warp": "[b]Cloudflare One (WARP)[/b] 已安装在这台电脑上，已用工作邮箱登录，并显示 Connected。",
+  "blocked.cert": "浏览器询问时请[b]选择证书[/b]：名称是一长串设备 ID 的那一个。点了取消？请完全退出浏览器，重新打开后刷新页面。",
+  "blocked.check": "[b]打开 BorderCheck[/b]：在终端运行 [code]bordercheck[/code]，修复标为未通过或警告的项目。未通过的项目搁置几天，或警告搁置约一周，这台电脑就会失去访问权限。",
+  "blocked.send": "用 [code]bordercheck send -force[/code] [b]发送新的报告[/b]，等待约 10 分钟，然后重新打开应用。",
+  "blocked.account": "[b]账号是否正确[/b]：该应用可能只允许部分工作邮箱进入。",
+  "blocked.help": "仍然被拦截？请把本页截图和 [code]bordercheck status[/code] 的输出发给 IT。",
   "access.h1": "请通过 Cloudflare Access 登录",
   "access.lead": "此请求未携带有效的 Access 令牌。",
   "notDone.title": "操作未完成",
