@@ -272,6 +272,13 @@ on the machine, in the person's language. On each application set **both** deny 
 `custom_deny_url` the one for identity rules (in the dashboard: the application's **Block page** settings).
 Access does not tell the page who was refused or why, so it lists every likely reason.
 
+The page can narrow it down if it can see the certificate itself: add the portal's own hostname to its zone's
+mTLS hosts and set the var `BLOCKED_MTLS` to `1`. It then says whether the browser sent the device's
+certificate (if not: the client, the certificate prompt, or a browser that does not use the system's
+certificates, such as Firefox) or the device was recognised (then it is BorderCheck's result or the account).
+People opening the portal in a browser on a computer with the client are asked for the certificate once;
+BorderCheck itself is not affected.
+
 ### Phones and tablets: let them through (the default) or not
 
 BorderCheck does not run on iOS or Android, so a phone never passes the BorderCheck check. Zero Trust tells a

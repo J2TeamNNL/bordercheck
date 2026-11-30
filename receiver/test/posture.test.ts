@@ -229,3 +229,41 @@ describe("/blocked: where an Access application sends a refused person", () => {
     expect((await call(new Request(`${BASE}/blocked`, { method: "POST" }), { ...env, ...E })).status).toBe(405);
   });
 });
+
+describe("/blocked with BLOCKED_MTLS: what this browser's client certificate says", () => {
+  const M = { ...E, BLOCKED_MTLS: "1" };
+  const withCert = (tls?: Record<string, string>) => {
+    const req = new Request(`${BASE}/blocked`);
+    if (tls) Object.defineProperty(req, "cf", { value: { tlsClientAuth: tls } });
+    return req;
+  };
+
+  it("no certificate: the client and the certificate prompt, the rest dimmed", async () => {
+    for (const tls of [undefined, { certPresented: "0", certVerified: "NONE" }]) {
+      const body = await (await call(withCert(tls), { ...env, ...M })).text();
+      expect(body).toContain("did not send this computer");
+      expect(body.match(/<li class="off">/g)?.length).toBe(3);
+    }
+  });
+
+  it("a verified certificate: the device is named and the first two steps are dimmed", async () => {
+    const body = await (await call(withCert({ certPresented: "1", certVerified: "SUCCESS", certSubjectDN: "CN=01a1ef3c-bb78-1493-a545-880f660a4a74" }), { ...env, ...M })).text();
+    expect(body).toContain("This computer was recognised");
+    expect(body).toContain("<code>01a1ef3c-bb78-1493-a545-880f660a4a74</code>");
+    expect(body.match(/<li class="off">/g)?.length).toBe(2);
+  });
+
+  it("a certificate Cloudflare did not accept, and a common name with markup, are text", async () => {
+    const bad = await (await call(withCert({ certPresented: "1", certVerified: "FAILED:certificate has expired" }), { ...env, ...M })).text();
+    expect(bad).toContain("was not accepted");
+    expect(bad).toContain("FAILED:certificate has expired");
+    const odd = await (await call(withCert({ certPresented: "1", certVerified: "SUCCESS", certSubjectDN: "CN=<script>x</script>" }), { ...env, ...M })).text();
+    expect(odd).not.toContain("<script>x");
+  });
+
+  it("without the var it says nothing about certificates", async () => {
+    const body = await (await call(withCert({ certPresented: "1", certVerified: "SUCCESS", certSubjectDN: "CN=abc" }), { ...env, ...E })).text();
+    expect(body).not.toContain("recognised");
+    expect(body).not.toContain('class="off"');
+  });
+});

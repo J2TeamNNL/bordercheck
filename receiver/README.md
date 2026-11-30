@@ -383,6 +383,9 @@ and rolling it out: [docs/zero-trust.md](../docs/zero-trust.md).
 `GET /blocked` is a page to send a refused person to (an Access application's custom deny URL): what to check
 on the machine, in their language. Access does not say who was refused or why, so the page is public, static and
 looks nothing up. 404 without `POSTURE_ACCESS_AUD`.
+With `BLOCKED_MTLS=1` (and the portal's own hostname in its zone's mTLS hosts) the page also says whether the
+browser presented the device's client certificate, which is what Access goes by in Posture only mode: not sent
+(the client, or the certificate prompt), not accepted, or recognised (then it is the score or the account).
 
 ## MCP server: ask Claude about the fleet
 
