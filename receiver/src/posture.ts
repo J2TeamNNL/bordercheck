@@ -24,6 +24,7 @@
 // hostname instead. Several installs matching one device (BorderCheck was
 // installed again on it): the one that reported last counts.
 //
+// Warnings of low severity are left out: they never take access away.
 // Scores: 100 compliant; 90 warnings or errors only, within the role's
 // access.warn_grace (7 days) of when they began; 70 a check fails, within
 // access.fail_grace (3 days); 0 past those, and always for signs of
@@ -60,7 +61,8 @@ interface Candidate {
   error: number | null;
   compromised_since: string | null;
   failing_since: string | null; // the oldest current fail began
-  attention_since: string | null; // the oldest current warn or error began
+  attention_since: string | null; // the oldest current error, or warning above low severity, began
+  low_warn?: number | null; // current warnings of low severity: they never take access away
   policy: string | null; // the role's policy (access grace periods)
 }
 
@@ -77,7 +79,7 @@ export function postureScore(c: Candidate, env: Env, now: Date): number {
   const grace = accessGrace(c.policy);
   const within = (since: string | null, ms: number) => !!since && now.getTime() - Date.parse(since) < ms;
   if ((c.fail ?? 0) > 0) return within(c.failing_since, grace.fail) ? SCORE.failingGrace : SCORE.none;
-  if ((c.warn ?? 0) > 0 || (c.error ?? 0) > 0) return within(c.attention_since, grace.warn) ? SCORE.attentionGrace : SCORE.none;
+  if ((c.warn ?? 0) - (c.low_warn ?? 0) > 0 || (c.error ?? 0) > 0) return within(c.attention_since, grace.warn) ? SCORE.attentionGrace : SCORE.none;
   return SCORE.ok;
 }
 
@@ -125,7 +127,8 @@ export async function handlePosture(req: Request, env: Env, now = new Date()): P
           `SELECT e.install_id, e.email, COALESCE(m.hostname, e.hostname) AS hostname, COALESCE(m.serial, e.serial) AS serial,
                   e.revoked_at, m.last_seen, e.enrolled_at, m.fail, m.warn, m.error, m.compromised_since, r.policy,
                   (SELECT MIN(c.since) FROM checks c WHERE c.install_id = e.install_id AND c.status = 'fail') AS failing_since,
-                  (SELECT MIN(c.since) FROM checks c WHERE c.install_id = e.install_id AND c.status IN ('warn', 'error')) AS attention_since
+                  (SELECT MIN(c.since) FROM checks c WHERE c.install_id = e.install_id AND (c.status = 'error' OR (c.status = 'warn' AND COALESCE(c.severity, '') <> 'low'))) AS attention_since,
+                  (SELECT COUNT(*) FROM checks c WHERE c.install_id = e.install_id AND c.status = 'warn' AND c.severity = 'low') AS low_warn
            FROM enrollments e LEFT JOIN machines m ON m.install_id = e.install_id LEFT JOIN roles r ON r.id = e.role_id
            WHERE upper(COALESCE(m.serial, e.serial)) IN (SELECT value FROM json_each(?1))
               OR lower(e.email) IN (SELECT value FROM json_each(?2))`,

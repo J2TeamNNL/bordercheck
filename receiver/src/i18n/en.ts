@@ -99,7 +99,7 @@ export const en = {
   "blocked.recognised": "[b]This computer was recognised[/b] (device [code]{device}[/code]). So it is BorderCheck's result or the account: steps 3 to 5.",
   "blocked.warp": "[b]Cloudflare One (WARP)[/b] is installed on this computer, signed in with your work email, and says Connected.",
   "blocked.cert": "[b]Choose the certificate[/b] when the browser asks for one: the one named with a long device ID. Cancelled it? Quit the browser, open it again and reload.",
-  "blocked.check": "[b]Open BorderCheck[/b]: run [code]bordercheck[/code] in a terminal and fix what is marked fail or warn. A fail left for a few days, or a warning left for about a week, takes access away.",
+  "blocked.check": "[b]Open BorderCheck[/b]: run [code]bordercheck[/code] in a terminal and fix what is marked fail or warn. A fail left for a few days, or a warning left for about a week, takes access away; warnings marked [code][low][/code] do not count.",
   "blocked.send": "[b]Send a new report[/b] with [code]bordercheck send -force[/code], wait a few minutes, then open the application again.",
   "blocked.account": "[b]The right account[/b]: the application may only let certain work emails in.",
   "blocked.diagnose": "Diagnose",

@@ -139,6 +139,20 @@ describe("device posture for Cloudflare Zero Trust", () => {
     expect((await ask([dev("d", { serial_number: "C02AGAIN" })])).body.result.d.score).toBe(100);
   });
 
+  it("a warning of low severity never takes access away; one above low does, after its grace", async () => {
+    stubCerts();
+    const m = await enrolled("an@domain.com", "Dev");
+    const score = async () => (await ask([dev("d", { serial_number: "C02LOW" })])).body.result.d.score;
+    const old = () => env.DB.prepare("UPDATE checks SET since = '2020-01-01T00:00:00Z' WHERE install_id = ?").bind(m.install_id).run();
+    await post(report(host("C02LOW"), [result("firewall", "warn", { severity: "low" })]), { token: m.token });
+    await old();
+    expect(await score()).toBe(100);
+    await post(report(host("C02LOW"), [result("firewall", "warn", { severity: "low" }), result("sharing", "warn", { severity: "medium" })]), { token: m.token });
+    expect(await score()).toBe(90); // the medium one began just now: the old low one does not start the clock
+    await old();
+    expect(await score()).toBe(0);
+  });
+
   it("the serial from enrollment counts before the first report: still 0 (never reported)", async () => {
     stubCerts();
     const m = await enrolled("an@domain.com", "Dev");

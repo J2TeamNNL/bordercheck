@@ -88,7 +88,7 @@ export const vi: Catalog = {
   "blocked.recognised": "[b]Đã nhận ra máy này[/b] (thiết bị [code]{device}[/code]). Vậy nguyên nhân nằm ở kết quả BorderCheck hoặc tài khoản: xem mục 3 đến 5.",
   "blocked.warp": "[b]Cloudflare One (WARP)[/b] đã cài trên máy này, đã đăng nhập bằng email công ty và đang hiện Connected.",
   "blocked.cert": "[b]Chọn chứng chỉ[/b] khi trình duyệt hỏi: chứng chỉ có tên là một dãy ID thiết bị dài. Lỡ bấm Huỷ? Thoát hẳn trình duyệt, mở lại rồi tải lại trang.",
-  "blocked.check": "[b]Mở BorderCheck[/b]: chạy [code]bordercheck[/code] trong terminal và sửa các mục không đạt hoặc cảnh báo. Mục không đạt để quá vài ngày, hoặc cảnh báo để quá khoảng một tuần, sẽ làm máy mất quyền truy cập.",
+  "blocked.check": "[b]Mở BorderCheck[/b]: chạy [code]bordercheck[/code] trong terminal và sửa các mục không đạt hoặc cảnh báo. Mục không đạt để quá vài ngày, hoặc cảnh báo để quá khoảng một tuần, sẽ làm máy mất quyền truy cập; cảnh báo ghi [code][low][/code] không tính.",
   "blocked.send": "[b]Gửi báo cáo mới[/b] bằng [code]bordercheck send -force[/code], chờ vài phút rồi mở lại ứng dụng.",
   "blocked.account": "[b]Đúng tài khoản[/b]: ứng dụng có thể chỉ cho một số email công ty vào.",
   "blocked.diagnose": "Chẩn đoán",

@@ -87,7 +87,7 @@ export const zh: Catalog = {
   "blocked.recognised": "[b]已识别这台电脑[/b]（设备 [code]{device}[/code]）。所以原因在 BorderCheck 的结果或账号：请看第 3 到第 5 项。",
   "blocked.warp": "[b]Cloudflare One (WARP)[/b] 已安装在这台电脑上，已用工作邮箱登录，并显示 Connected。",
   "blocked.cert": "浏览器询问时请[b]选择证书[/b]：名称是一长串设备 ID 的那一个。点了取消？请完全退出浏览器，重新打开后刷新页面。",
-  "blocked.check": "[b]打开 BorderCheck[/b]：在终端运行 [code]bordercheck[/code]，修复标为未通过或警告的项目。未通过的项目搁置几天，或警告搁置约一周，这台电脑就会失去访问权限。",
+  "blocked.check": "[b]打开 BorderCheck[/b]：在终端运行 [code]bordercheck[/code]，修复标为未通过或警告的项目。未通过的项目搁置几天，或警告搁置约一周，这台电脑就会失去访问权限；标有 [code][low][/code] 的警告不计入。",
   "blocked.send": "用 [code]bordercheck send -force[/code] [b]发送新的报告[/b]，等待几分钟，然后重新打开应用。",
   "blocked.account": "[b]账号是否正确[/b]：该应用可能只允许部分工作邮箱进入。",
   "blocked.diagnose": "诊断",

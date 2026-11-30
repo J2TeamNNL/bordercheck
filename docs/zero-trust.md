@@ -29,7 +29,8 @@ answers a score from 0 to 100 for each:
 | Revoked, never reported, not enrolled, unknown device | 0 |
 
 With a posture rule **score ≥ 60**, a machine gets time to fix what BorderCheck found and loses access after; a
-compromised one loses it at once. The grace runs from when the oldest current warning (or fail) began; waived
+compromised one loses it at once. A warning of **low** severity never takes access away: it stays on the
+person's report, and a machine with nothing else scores 100. The grace runs from when the oldest current warning (or fail) began; waived
 checks do not count. Each role sets its own in its policy ([`access`](policies.md#access)):
 
 ```json
