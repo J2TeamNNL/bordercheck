@@ -278,7 +278,7 @@ func TestSamplesProdKeywordAboveRepo(t *testing.T) {
 	if !slices.Equal(samples, []string{"~/worktrees/backend-prod-bug-sweep/.env.dev git-tracked"}) {
 		t.Errorf("likely samples: %v", samples)
 	}
-	left := strings.Join(r.Evidence, "\n")
+	left := strings.ReplaceAll(strings.Join(r.Evidence, "\n"), `\`, "/") // Windows prints its own separators
 	for _, f := range []string{
 		"worktrees/backend-prod-bug-sweep/deploy/prod/.env", "worktrees/backend-prod-bug-sweep/.env.ci",
 		"worktrees/backend-prod-bug-sweep/.env.local", "worktrees/prod-hotfix/.env.dev",
