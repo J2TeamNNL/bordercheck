@@ -428,6 +428,16 @@ details.alt summary:hover{background:var(--glass)}
 details.alt>div{padding:0 22px 22px}
 .foot{margin-top:40px;color:var(--faint);font-size:13.5px}
 .center-card{max-width:460px;margin:clamp(16px,8vh,80px) auto 0}
+.blocked{max-width:600px;margin:clamp(8px,6vh,64px) auto 0}
+.blocked .head{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.blocked .head .mark.lg{width:48px;height:48px;border-radius:14px;margin:0;flex:none}.blocked .head .mark.lg svg{width:28px;height:28px}
+.blocked .head .eyebrow{margin:0}
+.blocked h1{font-size:clamp(26px,3.2vw,34px);line-height:1.15;letter-spacing:-.022em;font-weight:750;text-wrap:balance;overflow-wrap:normal}
+.blocked .lead{font-size:16px;line-height:1.55;margin-bottom:22px;text-wrap:pretty}
+.blocked .steps{margin:0;gap:18px}
+.blocked .steps li{font-size:15px;line-height:1.55}
+.blocked .steps code,.blocked .small code{padding:2px 6px;border-radius:6px;background:var(--glass-hi);color:var(--text);white-space:nowrap}
+.blocked .panel{margin-bottom:18px}
 
 /* Chinese: no uppercase or letter-spacing (they do nothing useful for Han
    characters and space them apart), a little more line height. Vietnamese
