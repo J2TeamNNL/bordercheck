@@ -17,7 +17,7 @@ import { FAVICON, html, layout, MARK, note, page, PASSKEY_HEADERS } from "./html
 import { forRequest, type I18n, isLang, type Key, langCookie, type Msg, msg, safeNext } from "./i18n";
 import { handleReport, json } from "./ingest";
 import { audit } from "./audit";
-import { blockedPage } from "./blocked";
+import { blockedPage, passedPage } from "./blocked";
 import { handleEnroll, invitePage, serveMachinePolicy } from "./enroll";
 import {
   auditPage,
@@ -312,6 +312,7 @@ export default {
     if (path === "/mcp") return handleMcp(req, env);
     if (path === "/posture/cloudflare") return handlePosture(req, env);
     if (path === "/blocked") return blockedPage(req, env, L);
+    if (path === "/passed") return passedPage(req, env, L);
     if (path === API_BASE || path.startsWith(API_BASE + "/")) return handleApi(req, env);
     if (path === "/healthz") return new Response("ok\n", { headers: { "cache-control": "no-store" } });
     if ((path === "/favicon.svg" || path === "/favicon.ico") && (req.method === "GET" || req.method === "HEAD")) {

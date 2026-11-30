@@ -18,10 +18,12 @@
 // the var the page cannot tell "not sent" from "this hostname never asks",
 // and says nothing.
 
+import { accessClaims } from "./auth";
 import type { Env } from "./env";
 import { html, layout, MARK, note, page } from "./html";
 import type { I18n } from "./i18n";
 import { json } from "./ingest";
+import { GLYPH_OK } from "./selfreport";
 
 export type Cert = { state: "none" } | { state: "rejected"; why: string } | { state: "ok"; device: string };
 
@@ -58,4 +60,29 @@ ${found}<div class="panel"><ol class="steps">${step(1, L.t("blocked.warp"))}${st
 <p class="muted small">${L.t("blocked.help")}</p></div>`;
   // 403: this is what the person got instead of the application.
   return page(layout(L, L.s("blocked.title"), null, body), 403);
+}
+
+// GET /passed: the other half. An Access application in front of this path,
+// with the same device posture requirement and /blocked as its deny URLs,
+// makes one link to hand people: a machine that qualifies lands here, one
+// that does not lands on /blocked. The page shows nothing about the machine;
+// that Access let the request through is the whole message.
+//
+// The portal is also reachable without Access (workers.dev, or a mistake in
+// the application), so the Access JWT is checked here: signed by
+// ACCESS_TEAM_DOMAIN's keys, for PASSED_ACCESS_AUD, a person (an email).
+// Anything else: 404, as if the page were not there. Unset
+// PASSED_ACCESS_AUD: 404 too.
+export async function passedPage(req: Request, env: Env, L: I18n, now = Date.now()): Promise<Response> {
+  if (!env.PASSED_ACCESS_AUD || !env.ACCESS_TEAM_DOMAIN) return json({ error: "not found" }, 404);
+  if (req.method !== "GET" && req.method !== "HEAD") return new Response("method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+  const claims = await accessClaims(req, env, env.PASSED_ACCESS_AUD, now);
+  const email = typeof claims?.email === "string" ? claims.email.slice(0, 254) : "";
+  if (!email) return json({ error: "not found" }, 404);
+  const cert = env.BLOCKED_MTLS === "1" ? certOf(req) : undefined;
+  const body = html`<div class="blocked"><div class="status-mark s-pass">${GLYPH_OK}</div><p class="eyebrow">${L.t("blocked.eyebrow")}</p><h1>${L.t("passed.h1")}</h1>
+<p class="lead">${L.t("passed.lead", { email })}</p>
+${cert?.state === "ok" ? html`<p class="muted small">${L.t("passed.device", { device: cert.device })}</p>` : ""}
+<p class="muted small">${L.t("passed.keep")}</p></div>`;
+  return page(layout(L, L.s("passed.title"), null, body));
 }

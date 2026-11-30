@@ -22,6 +22,8 @@ export interface Env {
   // "1": /blocked says whether the browser presented the device's client certificate. Only with the portal's own
   // hostname in its zone's mTLS hosts (otherwise no browser ever presents one, and the page would blame the person).
   BLOCKED_MTLS?: string;
+  // The AUD tag of the Access application in front of /passed (blocked.ts). Unset: that path answers 404.
+  PASSED_ACCESS_AUD?: string;
   DASHBOARD_URL?: string; // e.g. https://bordercheck.domain.com, for links in alerts
   ALLOWED_EMAIL_DOMAINS?: string; // comma-separated; reports from other emails are refused
   SILENT_DAYS?: string; // alert when a machine has not reported for this many days (default 7)

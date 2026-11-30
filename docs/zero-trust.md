@@ -279,6 +279,15 @@ certificates, such as Firefox) or the device was recognised (then it is BorderCh
 People opening the portal in a browser on a computer with the client are asked for the certificate once;
 BorderCheck itself is not affected.
 
+### One link for people to try: `/passed`
+
+Before enforcing on real applications, give people a link that only tells them whether their machine would get
+in. Create a self-hosted Access application for `<portal>/passed` (the portal's hostname must be in the mTLS
+hosts, as above): one Allow policy with your people in `include` and the posture check in `require`, both deny
+URLs set to `https://<portal>/blocked`. Set the portal's var `PASSED_ACCESS_AUD` to the application's AUD tag
+and deploy. A machine that qualifies sees "This device qualifies for access"; any other lands on `/blocked`
+with what to check.
+
 ### Phones and tablets: let them through (the default) or not
 
 BorderCheck does not run on iOS or Android, so a phone never passes the BorderCheck check. Zero Trust tells a

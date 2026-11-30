@@ -267,3 +267,33 @@ describe("/blocked with BLOCKED_MTLS: what this browser's client certificate say
     expect(body).not.toContain('class="off"');
   });
 });
+
+describe("/passed: what a machine that qualifies sees, behind its own Access application", () => {
+  const PAUD = "passed-aud-9012";
+  const P = { ...E, PASSED_ACCESS_AUD: PAUD };
+  const person = (extra: Record<string, unknown> = {}) => ({
+    aud: [PAUD], iss: `https://${TEAM}`, exp: Math.floor(Date.now() / 1000) + 600, email: "an@domain.com", ...extra,
+  });
+  const get = async (claims?: Record<string, unknown>, e: Record<string, string> = P) =>
+    call(new Request(`${BASE}/passed`, { headers: claims ? { "cf-access-jwt-assertion": await jwt(claims) } : {} }), { ...env, ...e });
+
+  it("is not there without its Access application, without a token, or for another application's token", async () => {
+    stubCerts();
+    expect((await get(person(), E)).status).toBe(404);
+    expect((await get()).status).toBe(404);
+    expect((await get(person({ aud: [AUD] }))).status).toBe(404);
+    expect((await get(person({ exp: Math.floor(Date.now() / 1000) - 10 }))).status).toBe(404);
+    // A service token is not a person at a computer.
+    expect((await get(service({ aud: [PAUD] }))).status).toBe(404);
+  });
+
+  it("tells the person Access let in that the machine qualifies", async () => {
+    stubCerts();
+    const res = await get(person({ email: "<b>an</b>@domain.com" }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const body = await res.text();
+    expect(body).toContain("This device qualifies for access");
+    expect(body).toContain("&lt;b&gt;an&lt;/b&gt;@domain.com");
+  });
+});

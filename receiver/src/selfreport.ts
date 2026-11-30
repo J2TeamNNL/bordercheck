@@ -32,7 +32,7 @@ import { fixHtml, infoItems, summaryHtml } from "./checktext";
 import { checkTitle, forRequest, type I18n } from "./i18n";
 import { badge, COPY_HEADERS, copyButton, Html, html, layout, MARK, page, sev, statusClass } from "./html";
 
-const GLYPH_OK = new Html(
+export const GLYPH_OK = new Html(
   `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5.5 12.5 4.2 4.2 8.8-9.2" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 );
 const GLYPH_ATTENTION = new Html(

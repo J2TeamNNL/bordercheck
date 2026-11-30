@@ -387,6 +387,11 @@ With `BLOCKED_MTLS=1` (and the portal's own hostname in its zone's mTLS hosts) t
 browser presented the device's client certificate, which is what Access goes by in Posture only mode: not sent
 (the client, or the certificate prompt), not accepted, or recognised (then it is the score or the account).
 
+`GET /passed` is the other half: put an Access application in front of that path with the same device posture
+requirement and `/blocked` as its deny URLs, set `PASSED_ACCESS_AUD` to its AUD tag, and there is one link to
+hand people: a machine that qualifies sees "This device qualifies for access", any other lands on `/blocked`.
+The page checks the Access token itself (the portal is also reachable without Access) and is 404 otherwise.
+
 ## MCP server: ask Claude about the fleet
 
 `/mcp` is an [MCP](https://modelcontextprotocol.io) server, so an admin can have Claude look at the fleet and
