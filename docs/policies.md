@@ -214,6 +214,30 @@ next hourly policy refresh; a rejection only records the decision and IT's note.
 `policies.json` has no portal to ask: there IT adds the waiver to the policy. See
 [Waiver requests](portal.md#waiver-requests).
 
+### Browser exceptions for one enrolled machine
+
+Ask for an exception for one Chrome extension ID or one browser password manager:
+
+```sh
+bordercheck waiver request -check extensions -target allow-all-sites -item aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -until YYYY-MM-DD -reason "Approved work extension" -accept-risk
+bordercheck waiver request -check browser-passwords -target allow-browser -item chrome -until YYYY-MM-DD -reason "Use Chrome Password Manager" -accept-risk
+```
+
+Use `allow-unpacked` for an extension installed outside the store. An extension
+with both findings needs one request for each rule. The request date is the
+proposed last day and also the deadline for deciding a pending request. Admins
+can set a different date up to a year ahead or choose **No expiry** for a
+targeted exception. They can revoke it from the same machine page.
+The agent receives approvals and revocations on its next policy refresh.
+Dated exceptions expire at the end of the approved day in UTC, including
+when the agent is offline. The agent and portal must both support targeted exceptions.
+
+Use the role's `extensions.allow_unpacked`, `extensions.allow_all_sites` and
+`browser-passwords.allow_browsers` for ongoing approvals that should apply to
+everyone in that role. A whole-check waiver covers every finding in the check.
+Admins can adjust its end date when approving it. Whole-check waivers still
+require a date at most a year ahead.
+
 ## checks
 
 Every check takes two common fields:

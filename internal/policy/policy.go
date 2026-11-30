@@ -28,7 +28,8 @@ type Policy struct {
 	Access Access `json:"access"` // read by the portal only, see Access
 
 	// Waivers exempt one machine from one check until a date; see waiver.go.
-	Waivers []Waiver `json:"waivers"`
+	Waivers           []Waiver           `json:"waivers"`
+	BrowserExceptions []BrowserException `json:"browser_exceptions,omitempty"`
 
 	Checks Checks `json:"checks"`
 }
@@ -597,6 +598,11 @@ func Parse(data []byte, source string) (Policy, error) {
 }
 
 func (p Policy) validate() error {
+	for _, exception := range p.BrowserExceptions {
+		if err := exception.Validate(); err != nil {
+			return fmt.Errorf("browser_exceptions: %w", err)
+		}
+	}
 	if u := p.Report.URL; u != "" {
 		parsed, err := url.Parse(u)
 		local := err == nil && parsed.Scheme == "http" && (parsed.Hostname() == "localhost" || parsed.Hostname() == "127.0.0.1")

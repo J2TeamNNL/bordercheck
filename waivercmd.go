@@ -16,6 +16,7 @@ const waiverUsage = `Usage:
   bordercheck waiver request -check ID -until YYYY-MM-DD -reason "why" -accept-risk
                          ask IT to exempt this machine from one check until that day (at most a year);
                          IT approves or rejects it in the portal
+  Add -target allow-unpacked|allow-all-sites|allow-browser -item ID to ask for a targeted exception.
   bordercheck waiver list
                          this machine's requests and IT's decisions
 `
@@ -35,7 +36,9 @@ func runWaiver(args []string) int {
 		fs.StringVar(&w.Check, "check", "", "the check's ID (see bordercheck -list)")
 		fs.StringVar(&w.Until, "until", "", "the last day of the waiver, YYYY-MM-DD")
 		fs.StringVar(&w.Reason, "reason", "", "why this machine needs the exception (IT sees it)")
-		fs.BoolVar(&w.AcceptRisk, "accept-risk", false, "you accept the risk of this check being exempted until then (required)")
+		fs.StringVar(&w.TargetKind, "target", "", "exception type: allow-unpacked, allow-all-sites or allow-browser")
+		fs.StringVar(&w.TargetID, "item", "", "exact Chrome extension ID or browser ID")
+		fs.BoolVar(&w.AcceptRisk, "accept-risk", false, "you accept the risk of the requested exception until then (required)")
 	}
 	if err := fs.Parse(args[1:]); err != nil {
 		return 2

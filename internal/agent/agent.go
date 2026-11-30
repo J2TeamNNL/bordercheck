@@ -878,6 +878,7 @@ func readPolicy(ctx context.Context, client *http.Client, source string, tok *be
 				return nil, policy.Policy{}, err
 			}
 			req.Header.Set("Authorization", "Bearer "+tok.token)
+			req.Header.Set("X-BorderCheck-Browser-Exceptions", "1")
 			client = noRedirects(client)
 		}
 		resp, err := client.Do(req)

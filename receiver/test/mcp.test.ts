@@ -126,11 +126,11 @@ describe("MCP protocol", () => {
     expect(await note.text()).toBe("");
     expect((await body(await rpc("ping", {}, { era: "legacy" }))).result).toEqual({});
     const list = await body(await rpc("tools/list", {}, { era: "legacy" }));
-    expect(list.result.tools.length).toBe(22);
+    expect(list.result.tools.length).toBe(23);
     expect(list.result.resultType).toBeUndefined();
     // A 2025-03-26 client sends no version header.
     const noHeader = await send({ jsonrpc: "2.0", id: 9, method: "tools/list" });
-    expect((await body(noHeader)).result.tools.length).toBe(22);
+    expect((await body(noHeader)).result.tools.length).toBe(23);
     // An unknown legacy method: a JSON-RPC error in a 200.
     const unknown = await rpc("resources/list", {}, { era: "legacy" });
     expect(unknown.status).toBe(200);
@@ -212,7 +212,7 @@ describe("MCP tools/list", () => {
     expect(names).toEqual([
       "fleet_summary", "list_machines", "get_machine", "check_stats", "list_roles", "get_role", "list_invites", "list_alerts", "list_audit",
       "create_role", "update_role", "create_invites", "revoke_invite", "reissue_invite", "revoke_machine", "restore_machine",
-      "change_machine_role", "add_machine_waiver", "remove_machine_waiver", "approve_waiver_request", "reject_waiver_request", "reset_report_links",
+      "change_machine_role", "add_machine_waiver", "remove_machine_waiver", "approve_waiver_request", "reject_waiver_request", "revoke_browser_exception", "reset_report_links",
     ]);
     for (const t of tools) {
       expect(t.name).toMatch(/^[a-z_]{1,64}$/);

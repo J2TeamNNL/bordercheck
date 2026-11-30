@@ -726,10 +726,10 @@ export async function machineWrite(w: Writer, id: string, action: MachineAction,
 
 // waiverRequestWrite approves or rejects one waiver request of machine `id`,
 // as the dashboard's buttons do.
-export async function waiverRequestWrite(w: Writer, id: string, requestId: number, decision: Decision, note = ""): Promise<Out> {
+export async function waiverRequestWrite(w: Writer, id: string, requestId: number, decision: Decision, note = "", approvalUntil = ""): Promise<Out> {
   if (!INSTALL_ID_RE.test(id)) return fail("install_id has the wrong format.", undefined, 400);
   if (!(await machineExists(w.env, id)) || !(await machineVisible(w.env, id, w.scope))) return fail("No such machine.", undefined, 404, "err.noSuchMachine");
-  const r = await decideWaiverRequest(w.env, w.who, id, requestId, decision, note, w.extra);
+  const r = await decideWaiverRequest(w.env, w.who, id, requestId, decision, note, w.extra, new Date(), approvalUntil);
   if (r.error) {
     if (r.status === 400) await w.refuse([english(r.error)]);
     return failMsg(r.error, r.status);

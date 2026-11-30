@@ -204,10 +204,11 @@ async function admin(req: Request, env: Env, url: URL, L: I18n): Promise<Respons
     return redirect(`/admin/machine/${m[1]}`);
   }
 
-  m = /^\/admin\/machine\/([A-Za-z0-9_-]+)\/waiver-requests\/(\d{1,12})\/(approve|reject)$/.exec(path);
+  m = /^\/admin\/machine\/([A-Za-z0-9_-]+)\/waiver-requests\/(\d{1,12})\/(approve|reject|revoke)$/.exec(path);
   if (m && req.method === "POST") {
     const form = await formOf(req);
-    const r = await decideWaiverRequest(env, v.who, m[1], Number(m[2]), m[3] as "approve" | "reject", String(form.get("note") ?? ""));
+    const r = await decideWaiverRequest(env, v.who, m[1], Number(m[2]), m[3] as "approve" | "reject" | "revoke",
+      String(form.get("note") ?? ""), {}, new Date(), form.get("permanent") === "1" ? "permanent" : String(form.get("approval_until") ?? ""));
     if (r.error) return machineNotDone(m[1], r.error, r.status);
     return redirect(`/admin/machine/${m[1]}#waiver-requests`);
   }
@@ -301,6 +302,7 @@ export default {
       return serveMachinePolicy(req, env);
     }
     if (path === "/waiver-requests") return handleWaiverRequests(req, env);
+    if (path === "/browser-exception-requests") return handleWaiverRequests(req, env, new Date(), true);
     if (path === "/lang") return switchLanguage(req, url);
     const L = forRequest(req, url);
     // Capability URLs. The code or id is never logged by this Worker.

@@ -1,3 +1,4 @@
+import { type BrowserExceptionRow } from "./browser-exceptions";
 // Enrollment: an invite code becomes a per-machine token (POST /enroll), the
 // token fetches that machine's policy (GET /policy) and sends its reports
 // (POST /report, see ingest.ts). The invite link itself (GET /i/<code>) is a
@@ -10,7 +11,7 @@ import { forRequest, type I18n, type Key } from "./i18n";
 import { json } from "./ingest";
 import { hit } from "./ratelimit";
 import { str } from "./report";
-import { clientVersion, composePolicy, type WaiverRow } from "./roles";
+import { clientVersion, composePolicy, today, type WaiverRow } from "./roles";
 import { CODE_RE, newInstallId, newToken, sha256hex, TOKEN_RE } from "./tokens";
 
 export interface Enrollment {
@@ -129,11 +130,17 @@ export async function serveMachinePolicy(req: Request, env: Env, now = new Date(
   const m = await machineByToken(env, bearer(req));
   if (!m) return json({ error: "unauthorized" }, 401, { "www-authenticate": "Bearer" });
   if (m.revoked_at) return json({ error: "revoked" }, 401, { "www-authenticate": "Bearer" });
-  const [role, waivers] = await Promise.all([
+  const [role, waivers, browserExceptions] = await Promise.all([
     env.DB.prepare("SELECT name, policy FROM roles WHERE id = ?").bind(m.role_id).first<{ name: string; policy: string }>(),
     env.DB.prepare("SELECT check_id, until, reason FROM machine_waivers WHERE install_id = ? AND removed_at IS NULL ORDER BY id")
       .bind(m.install_id)
       .all<WaiverRow>(),
+    req.headers.get("X-BorderCheck-Browser-Exceptions") === "1"
+      ? env.DB.prepare(`SELECT target_kind, target_id, approved_until FROM waiver_requests
+      WHERE install_id = ? AND target_kind <> '' AND status = 'approved'
+        AND revoked_at IS NULL AND (approved_until IS NULL OR approved_until >= ?)`)
+      .bind(m.install_id, today(now)).all<BrowserExceptionRow>().then((r) => r.results)
+      : [],
   ]);
   if (!role) return json({ error: "role_missing" }, 500);
   let rolePolicy: Record<string, unknown>;
@@ -144,6 +151,7 @@ export async function serveMachinePolicy(req: Request, env: Env, now = new Date(
   }
   const p = composePolicy(rolePolicy, role.name, m, waivers.results, new URL(req.url).origin, now,
     clientVersion(req.headers.get("user-agent")));
+  if (browserExceptions.length) p.browser_exceptions = browserExceptions;
   if (!m.last_policy_at || Date.parse(m.last_policy_at) < now.getTime() - 60 * 60 * 1000) {
     await env.DB.prepare("UPDATE enrollments SET last_policy_at = ? WHERE install_id = ?").bind(now.toISOString(), m.install_id).run();
   }

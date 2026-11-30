@@ -151,6 +151,8 @@ A machine's page shows its failing checks with summary, fix and since when, and 
 
 ### Waiver requests
 
+The machine page also lists [targeted browser exceptions](policies.md#browser-exceptions-for-one-enrolled-machine). Admins can change the requested date, approve a targeted exception without expiry, and revoke an active targeted exception.
+
 The person at an enrolled machine can ask for a waiver with `bordercheck waiver request -check <id> -until
 YYYY-MM-DD -reason "…" -accept-risk` (see [Asking IT for a waiver](policies.md#asking-it-for-a-waiver)). The
 **Machines** page says how many requests are waiting and lists them; the machine's page shows each one with its

@@ -7,10 +7,10 @@ import { adminGet, adminPost, BASE, call, enrolled, env, getPolicy, post, report
 
 const day = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
 
-function ask(token: string | null, body: unknown, method = "POST") {
+function ask(token: string | null, body: unknown, method = "POST", path = "/waiver-requests") {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
-  return call(new Request(`${BASE}/waiver-requests`, { method, headers, body: method === "GET" ? undefined : typeof body === "string" ? body : JSON.stringify(body) }));
+  return call(new Request(`${BASE}${path}`, { method, headers, body: method === "GET" ? undefined : typeof body === "string" ? body : JSON.stringify(body) }));
 }
 
 const good = (o: Record<string, unknown> = {}) => ({ check: "listeners", until: day(30), reason: "Postgres for the billing project", accept_risk: true, ...o });
@@ -230,5 +230,76 @@ describe("deciding waiver requests", () => {
     await ask(m.token, good());
     const page = await (await call(new Request(url.replace("https://bordercheck.example.com", BASE)))).text();
     expect(page).toContain("You asked for a waiver until");
+  });
+});
+
+describe("browser exception requests", () => {
+  async function browserPolicy(token: string) {
+    const response = await call(new Request(`${BASE}/policy`, {
+      headers: { authorization: `Bearer ${token}`, "X-BorderCheck-Browser-Exceptions": "1" },
+    }));
+    return response.json<{ browser_exceptions?: unknown[]; waivers: { until: string }[] }>();
+  }
+
+  const path = "/browser-exception-requests";
+  const id = "a".repeat(32);
+  const extension = good({ check: "extensions", target_kind: "allow-all-sites", target_id: id });
+
+  it("rejects wildcard, wrong check and the whole-check route for targeted requests", async () => {
+    const m = await enrolled();
+    for (const body of [{ ...extension, target_id: "*" }, { ...extension, check: "browser-passwords" }, good()]) {
+      expect((await ask(m.token, body, "POST", path)).status).toBe(400);
+    }
+    expect((await ask(m.token, extension)).status).toBe(400);
+    expect((await ask(null, extension, "POST", path)).status).toBe(401);
+  });
+
+  it("allows separate targets and applies only the approved machine exception until revoked", async () => {
+    const m = await enrolled();
+    const other = await enrolled();
+    const request = (body: unknown) => ask(m.token, body, "POST", path);
+    const res = await request(extension);
+    expect(res.status).toBe(201);
+    const { request_id } = await res.json<{ request_id: number }>();
+    expect((await request(extension)).status).toBe(409);
+    expect((await request({ ...extension, target_kind: "allow-unpacked" })).status).toBe(201);
+    expect((await request({ ...extension, target_id: "b".repeat(32) })).status).toBe(201);
+    const target = `/admin/machine/${m.install_id}/waiver-requests/${request_id}`;
+    const options = async (token: string) => {
+      const policy = await browserPolicy(token);
+      expect(policy.waivers).toEqual([]);
+      return policy.browser_exceptions;
+    };
+    expect(await options(m.token)).toBeUndefined();
+    expect(await (await adminGet(`/admin/machine/${m.install_id}`)).text()).toContain(id);
+    expect((await adminPost(`${target}/approve`, { permanent: "1" })).status).toBe(303);
+    const approved = [{ target_kind: "allow-all-sites", target_id: id, approved_until: null }];
+    expect(await options(m.token)).toEqual(approved);
+    expect(await options(other.token)).toBeUndefined();
+    expect(await (await getPolicy(m.token)).json()).not.toHaveProperty("browser_exceptions");
+    await prune(env, new Date(Date.now() + 400 * 86400_000));
+    expect(await options(m.token)).toEqual(approved);
+    expect((await adminPost(`${target}/revoke`)).status).toBe(303);
+    expect(await options(m.token)).toBeUndefined();
+    const list = await (await ask(m.token, null, "GET")).json<{ data: unknown[] }>();
+    expect(list.data).toContainEqual(expect.objectContaining({ request_id, status: "revoked", target_id: id }));
+  });
+
+  it("uses the admin deadline for browser exceptions and whole-check waivers", async () => {
+    const m = await enrolled();
+    const password = good({ check: "browser-passwords", target_kind: "allow-browser", target_id: "chrome" });
+    const browser = await (await ask(m.token, password, "POST", path)).json<{ request_id: number }>();
+    const whole = await (await ask(m.token, good())).json<{ request_id: number }>();
+    const base = `/admin/machine/${m.install_id}/waiver-requests`;
+    expect((await adminPost(`${base}/${browser.request_id}/approve`, { approval_until: day(10) })).status).toBe(303);
+    expect((await adminPost(`${base}/${whole.request_id}/approve`, { permanent: "1" })).status).toBe(400);
+    expect((await adminPost(`${base}/${whole.request_id}/approve`, { approval_until: day(180) })).status).toBe(303);
+    const policy = await browserPolicy(m.token);
+    expect(policy.browser_exceptions).toEqual([
+      { target_kind: "allow-browser", target_id: "chrome", approved_until: day(10) },
+    ]);
+    expect(policy.waivers[0].until).toBe(day(180));
+    await env.DB.prepare("UPDATE waiver_requests SET approved_until = ? WHERE id = ?").bind(day(-1), browser.request_id).run();
+    expect((await browserPolicy(m.token)).browser_exceptions).toBeUndefined();
   });
 });

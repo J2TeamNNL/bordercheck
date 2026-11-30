@@ -370,7 +370,12 @@ export async function prune(env: Env, now: Date): Promise<void> {
     env.DB.prepare("DELETE FROM api_idempotency WHERE expires_at <= ?").bind(now.toISOString()),
     // Waiver requests decided, or left to expire, longer ago than history is kept.
     env.DB.prepare(
-      "DELETE FROM waiver_requests WHERE (status <> 'pending' AND decided_at < ?1) OR (status = 'pending' AND until < ?2)",
+      `DELETE FROM waiver_requests
+       WHERE (status = 'pending' AND until < ?2)
+          OR (status <> 'pending' AND decided_at < ?1 AND (
+            target_kind = '' OR status = 'rejected'
+            OR revoked_at < ?1 OR approved_until < ?2
+          ))`,
     ).bind(before, before.slice(0, 10)),
   ]);
   await pruneRateLimits(env, now.getTime());

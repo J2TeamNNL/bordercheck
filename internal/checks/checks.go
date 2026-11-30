@@ -50,7 +50,7 @@ func ForReport(p policy.Policy, local Local) []check.Check {
 }
 
 func allWith(p policy.Policy, local Local, includeDisabled bool) []check.Check {
-	c := p.Checks
+	c := p.EffectiveChecks(time.Now())
 	all := []struct {
 		check.Check
 		policy.Common
