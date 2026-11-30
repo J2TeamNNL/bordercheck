@@ -439,6 +439,7 @@ details.alt>div{padding:0 22px 22px}
 .blocked .steps code,.blocked .small code{padding:2px 6px;border-radius:6px;background:var(--glass-hi);color:var(--text);white-space:nowrap}
 .blocked .panel{margin-bottom:18px}
 .blocked .steps li.off{opacity:.42}
+.blocked .diag{display:flex;gap:16px;align-items:center;margin:0 0 18px}.blocked .diag .btn{flex:none;text-decoration:none}.blocked .diag p{margin:0}
 .blocked .status-mark{width:56px;height:56px;border-radius:17px;margin-bottom:18px}.blocked .status-mark svg{width:30px;height:30px}
 .blocked p.small code{padding:1px 5px;border-radius:5px;background:var(--glass-hi);overflow-wrap:anywhere}
 .blocked .note{font-size:15px;line-height:1.5;margin-bottom:16px}

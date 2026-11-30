@@ -8,15 +8,18 @@
 // check. Without device posture configured (POSTURE_ACCESS_AUD) there is
 // nothing to explain: 404 like any unknown path.
 //
-// One thing it can see for itself, with BLOCKED_MTLS=1 and the portal's own
-// hostname in its zone's mTLS hosts: whether this browser presents the
+// One thing it can see for itself, on a hostname that is in its zone's mTLS
+// hosts (BLOCKED_MTLS_HOST names it): whether this browser presents the
 // device's client certificate, which is how Access tells devices apart in
-// Posture only mode. Then the page says which half of the list applies: no
-// certificate (the client, or the certificate prompt), or a recognised device
-// (BorderCheck's result, or the account). Cloudflare verified the certificate;
-// its common name, the device ID, is shown and used for nothing else. Without
-// the var the page cannot tell "not sent" from "this hostname never asks",
-// and says nothing.
+// Posture only mode. A browser asks the person to pick a certificate as soon
+// as it connects to such a hostname, so the page does not do that on its
+// own: opened on any other hostname of the portal (workers.dev, say) it is
+// the plain list with a "Diagnose" button, a link to the same page on the
+// mTLS hostname. There it says which half of the list applies: no
+// certificate (the client, or the certificate prompt), one Cloudflare did
+// not accept, or a recognised device (BorderCheck's result, or the account).
+// Cloudflare verified the certificate; its common name, the device ID, is
+// shown and used for nothing else. Unset: no button, no diagnosis.
 
 import { accessClaims } from "./auth";
 import type { Env } from "./env";
@@ -39,10 +42,19 @@ export function certOf(req: Request): Cert {
   return { state: "ok", device: cn ? cn[1].trim() : "?" };
 }
 
+// mtlsHost: the configured hostname, if it is a plain hostname.
+const mtlsHost = (env: Env) => (/^[a-z0-9.-]{1,253}$/.test(env.BLOCKED_MTLS_HOST ?? "") ? env.BLOCKED_MTLS_HOST! : "");
+// seesCert: this request came in on the hostname where browsers present the certificate.
+const seesCert = (req: Request, env: Env) => !!mtlsHost(env) && new URL(req.url).hostname === mtlsHost(env);
+
 export function blockedPage(req: Request, env: Env, L: I18n): Response {
   if (!env.POSTURE_ACCESS_AUD || !env.ACCESS_TEAM_DOMAIN) return json({ error: "not found" }, 404);
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
-  const cert = env.BLOCKED_MTLS === "1" ? certOf(req) : undefined;
+  const cert = seesCert(req, env) ? certOf(req) : undefined;
+  const diagnose =
+    !cert && mtlsHost(env)
+      ? html`<div class="diag"><a class="btn primary" href="https://${mtlsHost(env)}/blocked">${L.t("blocked.diagnose")}</a><p class="muted small">${L.t("blocked.diagnoseHint")}</p></div>`
+      : "";
   const found =
     cert?.state === "none"
       ? note(L.t("blocked.noCert"), "s-warn")
@@ -57,7 +69,7 @@ export function blockedPage(req: Request, env: Env, L: I18n): Response {
   const body = html`<div class="blocked"><div class="head"><span class="mark lg">${MARK}</span><p class="eyebrow">${L.t("blocked.eyebrow")}</p></div><h1>${L.t("blocked.h1")}</h1>
 <p class="lead">${L.t(cert ? "blocked.leadSeen" : "blocked.lead")}</p>
 ${found}<div class="panel"><ol class="steps">${step(1, L.t("blocked.warp"))}${step(2, L.t("blocked.cert"))}${step(3, L.t("blocked.check"))}${step(4, L.t("blocked.send"))}${step(5, L.t("blocked.account"))}</ol></div>
-<p class="muted small">${L.t("blocked.help")}</p></div>`;
+${diagnose}<p class="muted small">${L.t("blocked.help")}</p></div>`;
   // 403: this is what the person got instead of the application.
   return page(layout(L, L.s("blocked.title"), null, body), 403);
 }
@@ -79,7 +91,7 @@ export async function passedPage(req: Request, env: Env, L: I18n, now = Date.now
   const claims = await accessClaims(req, env, env.PASSED_ACCESS_AUD, now);
   const email = typeof claims?.email === "string" ? claims.email.slice(0, 254) : "";
   if (!email) return json({ error: "not found" }, 404);
-  const cert = env.BLOCKED_MTLS === "1" ? certOf(req) : undefined;
+  const cert = seesCert(req, env) ? certOf(req) : undefined;
   const body = html`<div class="blocked"><div class="status-mark s-pass">${GLYPH_OK}</div><p class="eyebrow">${L.t("blocked.eyebrow")}</p><h1>${L.t("passed.h1")}</h1>
 <p class="lead">${L.t("passed.lead", { email })}</p>
 ${cert?.state === "ok" ? html`<p class="muted small">${L.t("passed.device", { device: cert.device })}</p>` : ""}

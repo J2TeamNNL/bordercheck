@@ -230,8 +230,8 @@ describe("/blocked: where an Access application sends a refused person", () => {
   });
 });
 
-describe("/blocked with BLOCKED_MTLS: what this browser's client certificate says", () => {
-  const M = { ...E, BLOCKED_MTLS: "1" };
+describe("/blocked on BLOCKED_MTLS_HOST: what this browser's client certificate says", () => {
+  const M = { ...E, BLOCKED_MTLS_HOST: "bordercheck.example.com" };
   const withCert = (tls?: Record<string, string>) => {
     const req = new Request(`${BASE}/blocked`);
     if (tls) Object.defineProperty(req, "cf", { value: { tlsClientAuth: tls } });
@@ -259,6 +259,19 @@ describe("/blocked with BLOCKED_MTLS: what this browser's client certificate say
     expect(bad).toContain("FAILED:certificate has expired");
     const odd = await (await call(withCert({ certPresented: "1", certVerified: "SUCCESS", certSubjectDN: "CN=<script>x</script>" }), { ...env, ...M })).text();
     expect(odd).not.toContain("<script>x");
+  });
+
+  it("on another hostname of the portal: no diagnosis, a Diagnose link to the mTLS hostname", async () => {
+    const req = new Request("https://portal.example.workers.dev/blocked");
+    Object.defineProperty(req, "cf", { value: { tlsClientAuth: { certPresented: "1", certVerified: "SUCCESS", certSubjectDN: "CN=abc" } } });
+    const body = await (await call(req, { ...env, ...M })).text();
+    expect(body).not.toContain("This computer was recognised");
+    expect(body).not.toContain('class="off"');
+    expect(body).toContain('<a class="btn primary" href="https://bordercheck.example.com/blocked">Diagnose</a>');
+    // On the mTLS hostname the certificate was already asked for: no button.
+    expect(await (await call(withCert(), { ...env, ...M })).text()).not.toContain(">Diagnose<");
+    // A value that is not a hostname is ignored.
+    expect(await (await call(req, { ...env, ...E, BLOCKED_MTLS_HOST: "x/y\"><" })).text()).not.toContain(">Diagnose<");
   });
 
   it("without the var it says nothing about certificates", async () => {

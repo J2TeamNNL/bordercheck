@@ -19,9 +19,10 @@ export interface Env {
   // Unset: that path answers 404.
   POSTURE_ACCESS_AUD?: string;
   POSTURE_CLIENT_ID?: string; // optional: only these Access service tokens' client IDs (comma or space separated) may call it
-  // "1": /blocked says whether the browser presented the device's client certificate. Only with the portal's own
-  // hostname in its zone's mTLS hosts (otherwise no browser ever presents one, and the page would blame the person).
-  BLOCKED_MTLS?: string;
+  // The portal hostname that is in its zone's mTLS hosts, e.g. bordercheck.domain.com. On it /blocked says whether
+  // the browser presented the device's client certificate; on the portal's other hostnames it offers a "Diagnose"
+  // link there (a browser asks for the certificate on connecting, so not on every load). Unset: neither.
+  BLOCKED_MTLS_HOST?: string;
   // The AUD tag of the Access application in front of /passed (blocked.ts). Unset: that path answers 404.
   PASSED_ACCESS_AUD?: string;
   DASHBOARD_URL?: string; // e.g. https://bordercheck.domain.com, for links in alerts

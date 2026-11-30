@@ -209,7 +209,7 @@ only needs its token.
 ### 4. The custom service provider
 
 Dashboard: **Integrations → Service providers → Add → Custom service provider**: the client ID and secret from
-step 1, REST API URL `https://<portal hostname>/posture/cloudflare`, polling frequency e.g. 10 minutes.
+step 1, REST API URL `https://<portal hostname>/posture/cloudflare`, polling frequency e.g. 10 minutes (1 minute is accepted: a fixed machine gets in sooner).
 
 ```sh
 cf zero-trust devices posture integrations create --name "BorderCheck" --type custom_s2s --interval 10m \
@@ -272,19 +272,21 @@ on the machine, in the person's language. On each application set **both** deny 
 `custom_deny_url` the one for identity rules (in the dashboard: the application's **Block page** settings).
 Access does not tell the page who was refused or why, so it lists every likely reason.
 
-The page can narrow it down if it can see the certificate itself: add the portal's own hostname to its zone's
-mTLS hosts and set the var `BLOCKED_MTLS` to `1`. It then says whether the browser sent the device's
-certificate (if not: the client, the certificate prompt, or a browser that does not use the system's
-certificates, such as Firefox) or the device was recognised (then it is BorderCheck's result or the account).
-People opening the portal in a browser on a computer with the client are asked for the certificate once;
-BorderCheck itself is not affected.
+The page can narrow it down if it can see the certificate itself: add one hostname of the portal (its custom
+domain) to its zone's mTLS hosts and set the var `BLOCKED_MTLS_HOST` to that hostname. Opened there, the page
+says whether the browser sent the device's certificate (if not: the client, the certificate prompt, or a
+browser that does not use the system's certificates, such as Firefox) or the device was recognised (then it is
+BorderCheck's result or the account). A browser asks which certificate to use as soon as it connects to an
+mTLS hostname, so put the portal's other hostname (`<name>.workers.dev`) in the deny URLs: there the page
+asks nothing and has a **Diagnose** button that leads to the mTLS hostname. BorderCheck itself is not affected
+as long as machines report to the other hostname; a Go program is not asked for a certificate either way.
 
 ### One link for people to try: `/passed`
 
 Before enforcing on real applications, give people a link that only tells them whether their machine would get
 in. Create a self-hosted Access application for `<portal>/passed` (the portal's hostname must be in the mTLS
 hosts, as above): one Allow policy with your people in `include` and the posture check in `require`, both deny
-URLs set to `https://<portal>/blocked`. Set the portal's var `PASSED_ACCESS_AUD` to the application's AUD tag
+URLs set to the portal's `/blocked`. Set the portal's var `PASSED_ACCESS_AUD` to the application's AUD tag
 and deploy. A machine that qualifies sees "This device qualifies for access"; any other lands on `/blocked`
 with what to check.
 
@@ -369,7 +371,7 @@ path and policy, and the portal's `POSTURE_ACCESS_AUD` / `POSTURE_CLIENT_ID`.
 
 - BorderCheck's view is what each machine reports about itself: it raises the bar for everyone, it is not
   hardware attestation, and a person with admin rights on their machine can lie to it.
-- Changes show at Cloudflare's next poll (10 minutes in the set-up above). Access checks the device on every
+- Changes show at Cloudflare's next poll (the integration's interval, then the check's schedule). Access checks the device on every
   request, so an open session does not keep a machine in; a SaaS application is only checked at sign-in.
 - Applications that sign people in with Google directly (not through Access) are not covered: put them behind
   Access first.
