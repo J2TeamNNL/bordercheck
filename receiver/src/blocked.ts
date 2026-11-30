@@ -54,7 +54,7 @@ const seesCert = (req: Request, env: Env) => !!mtlsHost(env) && new URL(req.url)
 const macKeychain = (L: I18n) =>
   html`<details class="alt"><summary>${L.t("mac.summary")}</summary><div><p class="muted small">${L.t("mac.lead")}</p><ol class="steps">${(["mac.s1", "mac.s2", "mac.s3", "mac.s4", "mac.s5", "mac.s6"] as const).map(
     (k) => html`<li><span>${L.t(k)}</span></li>`,
-  )}</ol><p class="muted small">${L.t("mac.cancelled")}</p></div></details>`;
+  )}</ol><img class="shot" src="/img/keychain-key.webp" width="1068" height="777" loading="lazy" alt="${L.s("mac.imgAlt")}"><p class="muted small">${L.t("mac.cancelled")}</p></div></details>`;
 
 export function blockedPage(req: Request, env: Env, L: I18n): Response {
   if (!env.POSTURE_ACCESS_AUD || !env.ACCESS_TEAM_DOMAIN) return json({ error: "not found" }, 404);

@@ -119,6 +119,7 @@ export const en = {
   "mac.s5": "Click [b]Save Changes[/b] and enter the administrator's name and password.",
   "mac.s6": "Quit the browser completely ([b]Cmd+Q[/b]), open it again, and open the application. It now only asks you to choose the certificate.",
   "mac.cancelled": "Pressed Cancel or Deny on one of those boxes? The browser then sends no certificate until you quit it completely and open it again.",
+  "mac.imgAlt": "Keychain Access: the Imported Private Key under the certificate, and Allow all applications to access this item selected in Access Control",
   "access.h1": "Sign in through Cloudflare Access",
   "access.lead": "This request did not carry a valid Access token.",
   "notDone.title": "Not done",

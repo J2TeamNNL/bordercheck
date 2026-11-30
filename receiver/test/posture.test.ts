@@ -256,6 +256,10 @@ describe("/blocked: where an Access application sends a refused person", () => {
     expect(t).toContain("<details");
     expect(t).toContain("Imported Private Key");
     expect(t).toContain("Allow all applications to access this item");
+    expect(t).toContain('src="/img/keychain-key.webp"');
+    const img = await call(new Request(`${BASE}/img/keychain-key.webp`), { ...env, ...E });
+    expect(img.headers.get("content-type")).toBe("image/webp");
+    expect(new TextDecoder().decode((await img.arrayBuffer()).slice(0, 4))).toBe("RIFF");
   });
 
   it("only answers GET", async () => {

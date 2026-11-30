@@ -107,6 +107,7 @@ export const zh: Catalog = {
   "mac.s5": "点击 [b]Save Changes[/b]，输入管理员的用户名和密码。",
   "mac.s6": "完全退出浏览器（[b]Cmd+Q[/b]），重新打开后再打开应用。之后浏览器只会让你选择证书。",
   "mac.cancelled": "在这些对话框中点了 Cancel 或 Deny？在完全退出并重新打开浏览器之前，它不会发送证书。",
+  "mac.imgAlt": "Keychain Access：证书下方的 Imported Private Key，以及 Access Control 中选中的 Allow all applications to access this item",
   "access.h1": "请通过 Cloudflare Access 登录",
   "access.lead": "此请求未携带有效的 Access 令牌。",
   "notDone.title": "操作未完成",

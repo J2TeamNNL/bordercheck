@@ -108,6 +108,7 @@ export const vi: Catalog = {
   "mac.s5": "Bấm [b]Save Changes[/b] rồi nhập tên và mật khẩu quản trị.",
   "mac.s6": "Thoát hẳn trình duyệt ([b]Cmd+Q[/b]), mở lại rồi mở ứng dụng. Từ giờ trình duyệt chỉ còn hỏi chọn chứng chỉ.",
   "mac.cancelled": "Lỡ bấm Cancel hoặc Deny ở một trong các hộp đó? Trình duyệt sẽ không gửi chứng chỉ cho tới khi bạn thoát hẳn và mở lại.",
+  "mac.imgAlt": "Keychain Access: dòng Imported Private Key dưới chứng chỉ, và mục Allow all applications to access this item được chọn trong Access Control",
   "access.h1": "Đăng nhập qua Cloudflare Access",
   "access.lead": "Yêu cầu này không kèm token Access hợp lệ.",
   "notDone.title": "Chưa thực hiện",

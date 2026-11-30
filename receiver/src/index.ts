@@ -18,6 +18,7 @@ import { forRequest, type I18n, isLang, type Key, langCookie, type Msg, msg, saf
 import { handleReport, json } from "./ingest";
 import { audit } from "./audit";
 import { blockedPage, passedPage } from "./blocked";
+import { KEYCHAIN_IMG_B64 } from "./keychain-img";
 import { handleEnroll, invitePage, serveMachinePolicy } from "./enroll";
 import {
   auditPage,
@@ -319,6 +320,11 @@ export default {
     if ((path === "/favicon.svg" || path === "/favicon.ico") && (req.method === "GET" || req.method === "HEAD")) {
       return new Response(FAVICON, {
         headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" },
+      });
+    }
+    if (path === "/img/keychain-key.webp" && (req.method === "GET" || req.method === "HEAD")) {
+      return new Response(Uint8Array.from(atob(KEYCHAIN_IMG_B64), (c) => c.charCodeAt(0)), {
+        headers: { "content-type": "image/webp", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" },
       });
     }
     if (path === "/" || path === "") return redirect("/admin");
