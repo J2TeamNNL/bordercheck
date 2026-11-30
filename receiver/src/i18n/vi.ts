@@ -80,7 +80,7 @@ export const vi: Catalog = {
   // /blocked: the page an Access application sends a refused person to
   "blocked.title": "Bị chặn truy cập",
   "blocked.eyebrow": "Cloudflare Access",
-  "blocked.h1": "Máy này chưa được cho vào",
+  "blocked.h1": "Máy này chưa đủ điều kiện truy cập",
   "blocked.lead": "Ứng dụng bạn vừa mở chỉ cho vào những máy đạt kiểm tra BorderCheck. Trang này không biết lý do cụ thể của bạn, nên hãy kiểm tra lần lượt các mục dưới đây.",
   "blocked.warp": "[b]Cloudflare One (WARP)[/b] đã cài trên máy này, đã đăng nhập bằng email công ty và đang hiện Connected.",
   "blocked.cert": "[b]Chọn chứng chỉ[/b] khi trình duyệt hỏi: chứng chỉ có tên là một dãy ID thiết bị dài. Lỡ bấm Huỷ? Thoát hẳn trình duyệt, mở lại rồi tải lại trang.",

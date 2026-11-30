@@ -218,7 +218,7 @@ describe("/blocked: where an Access application sends a refused person", () => {
     expect(res.status).toBe(403);
     expect(res.headers.get("cache-control")).toBe("no-store");
     const body = await res.text();
-    expect(body).toContain("Máy này chưa được cho vào");
+    expect(body).toContain("Máy này chưa đủ điều kiện truy cập");
     expect(body).toContain("<code>bordercheck send -force</code>");
     expect(body).not.toContain('href="/admin');
     const en = await (await call(new Request(`${BASE}/blocked`), { ...env, ...E })).text();
