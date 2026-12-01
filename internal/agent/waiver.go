@@ -44,13 +44,26 @@ func (w WaiverRequest) Validate(now time.Time) error {
 		return fmt.Errorf("-check %q is not a check ID; see bordercheck -list", w.Check)
 	}
 	if w.TargetKind != "" || w.TargetID != "" {
-		target := policy.BrowserException{Kind: w.TargetKind, ID: w.TargetID}
-		if err := target.Validate(); err != nil {
-			return err
+		switch {
+		case w.TargetKind == "":
+			return errors.New("-item needs -target: allow-unpacked, allow-all-sites or allow-browser")
+		case w.TargetID == "":
+			return errors.New("-target needs -item: the extension's ID, or the browser's for allow-browser")
+		}
+		switch w.TargetKind {
+		case "allow-unpacked", "allow-all-sites", "allow-browser":
+		default:
+			return fmt.Errorf("-target %q is not allow-unpacked, allow-all-sites or allow-browser", w.TargetKind)
+		}
+		if err := (policy.BrowserException{Kind: w.TargetKind, ID: w.TargetID}).Validate(); err != nil {
+			if w.TargetKind == "allow-browser" {
+				return fmt.Errorf("-item %q is not a browser this check knows: %s", w.TargetID, strings.Join(policy.BrowserIDs, ", "))
+			}
+			return fmt.Errorf("-item %q is not a Chrome extension ID (32 letters a to p, as on chrome://extensions)", w.TargetID)
 		}
 		if (w.TargetKind == "allow-browser" && w.Check != "browser-passwords") ||
 			(w.TargetKind != "allow-browser" && w.Check != "extensions") {
-			return errors.New("-target does not match -check")
+			return fmt.Errorf("-target %s goes with -check %s, not -check %s", w.TargetKind, map[bool]string{true: "browser-passwords", false: "extensions"}[w.TargetKind == "allow-browser"], w.Check)
 		}
 	}
 	if strings.TrimSpace(w.Reason) == "" {
@@ -224,6 +237,9 @@ func portalCall(ctx context.Context, env Env, endpoint, method string, body, out
 			return host, fmt.Errorf("%s refused the request: %s", host, notify.Clip(m, 300))
 		}
 		if resp.StatusCode == http.StatusNotFound {
+			if endpoint == "/browser-exception-requests" {
+				return host, fmt.Errorf("%s does not take requests for one extension or browser yet; ask IT, or ask for the whole check without -target and -item", host)
+			}
 			return host, fmt.Errorf("%s does not take waiver requests yet; ask IT for the waiver instead", host)
 		}
 		return host, fmt.Errorf("%s answered %s", host, resp.Status)

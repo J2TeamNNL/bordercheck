@@ -123,6 +123,38 @@ func TestBrowserExceptionUsesDedicatedRoute(t *testing.T) {
 	}
 }
 
+// A mistake in -target or -item is told in terms of those flags.
+func TestBrowserExceptionFlagErrors(t *testing.T) {
+	id := strings.Repeat("a", 32)
+	base := WaiverRequest{Check: "extensions", Until: time.Now().AddDate(0, 1, 0).Format("2006-01-02"), Reason: "r", AcceptRisk: true}
+	for _, c := range []struct{ kind, item, check, want string }{
+		{"", id, "extensions", "-item needs -target"},
+		{"allow-all-sites", "", "extensions", "-target needs -item"},
+		{"allow-everything", id, "extensions", `-target "allow-everything" is not`},
+		{"allow-all-sites", "*", "extensions", `-item "*" is not a Chrome extension ID`},
+		{"allow-browser", "netscape", "browser-passwords", `-item "netscape" is not a browser`},
+		{"allow-browser", "chrome", "extensions", "-target allow-browser goes with -check browser-passwords"},
+		{"allow-unpacked", id, "browser-passwords", "-target allow-unpacked goes with -check extensions"},
+	} {
+		w := base
+		w.TargetKind, w.TargetID, w.Check = c.kind, c.item, c.check
+		if err := w.Validate(time.Now()); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("-target %q -item %q -check %s: want %q, got %v", c.kind, c.item, c.check, c.want, err)
+		}
+	}
+}
+
+// A portal older than targeted requests answers 404 on their route.
+func TestBrowserExceptionOnAnOlderPortal(t *testing.T) {
+	p, _, _ := waiverPortal(t, http.StatusNotFound, `{"error":"not found"}`)
+	env, _ := enrolledEnv(t, p)
+	w := WaiverRequest{Check: "extensions", TargetKind: "allow-all-sites", TargetID: strings.Repeat("a", 32),
+		Until: time.Now().AddDate(0, 1, 0).Format("2006-01-02"), Reason: "r", AcceptRisk: true}
+	if err := RequestWaiver(context.Background(), env, w); err == nil || !strings.Contains(err.Error(), "one extension or browser") {
+		t.Fatalf("want the targeted wording, got %v", err)
+	}
+}
+
 func TestRequestWaiverRefusals(t *testing.T) {
 	until := time.Now().AddDate(0, 1, 0).Format("2006-01-02")
 	w := WaiverRequest{Check: "listeners", Until: until, Reason: "db", AcceptRisk: true}

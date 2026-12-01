@@ -154,6 +154,11 @@ enforces the UTC deadline even while using its cached policy. To approve with a 
 date, or `"permanent"` for a targeted request. Revoke an approved targeted
 exception via the machine page, `revoke_browser_exception`, or
 `POST /api/v1/machines/{install_id}/waiver-requests/{request_id}/revoke`.
+Revoking ends every approved request of that machine for the same target
+(the answer lists the others as `also_revoked`), and keeps who revoked and
+their note (`revoked_by`, `revoke_note`); the person sees the note in
+`bordercheck waiver list`. In an approval's answer `until` is the date asked
+and `approved_until` the decision, `null` for no expiry.
 
 **`POST /report`** with `Authorization: Bearer <token>`: as before, except `install_id` and `email` come from
 the token's enrollment and the body's are ignored (they may be absent). `401 {"error": "revoked"}` for a revoked

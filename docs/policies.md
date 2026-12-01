@@ -227,10 +227,14 @@ Use `allow-unpacked` for an extension installed outside the store. An extension
 with both findings needs one request for each rule. The request date is the
 proposed last day and also the deadline for deciding a pending request. Admins
 can set a different date up to a year ahead or choose **No expiry** for a
-targeted exception. They can revoke it from the same machine page.
+targeted exception. They can revoke it from the same machine page, with a
+note the person sees in `bordercheck waiver list`; revoking ends every
+approval that machine has for the same extension or browser.
 The agent receives approvals and revocations on its next policy refresh.
 Dated exceptions expire at the end of the approved day in UTC, including
 when the agent is offline. The agent and portal must both support targeted exceptions.
+An agent older than a kind of exception or a browser the portal knows skips
+that entry and keeps the rest of its policy.
 
 Use the role's `extensions.allow_unpacked`, `extensions.allow_all_sites` and
 `browser-passwords.allow_browsers` for ongoing approvals that should apply to

@@ -52,6 +52,9 @@ export interface WaiverRequestRow {
   target_kind: string;
   target_id: string;
   approved_until: string | null;
+  revoked_at: string | null;
+  revoked_by: string | null;
+  revoke_note: string;
 }
 
 const bad = (message: string, status = 400, error = "bad_request") => json({ error, message }, status);
@@ -69,7 +72,7 @@ export async function handleWaiverRequests(req: Request, env: Env, now = new Dat
     return json({
       data: rows.map((r) => ({
         request_id: r.id, check: r.check_id, until: r.until, reason: r.reason, status: r.status,
-        requested_at: r.created_at, decided_at: r.decided_at, decision_note: r.decision_note,
+        requested_at: r.created_at, decided_at: r.decided_at, decision_note: r.status === "revoked" && r.revoke_note ? r.revoke_note : r.decision_note,
         ...approvalDetail(r),
       })),
     });
@@ -118,7 +121,7 @@ export async function handleWaiverRequests(req: Request, env: Env, now = new Dat
   if (!row) {
     const dup = await db.prepare("SELECT 1 FROM waiver_requests WHERE install_id = ? AND check_id = ? AND target_kind = ? AND target_id = ? AND status = 'pending' AND until >= ?").bind(m.install_id, storedCheck, kind, item, day).first();
     return dup
-      ? bad(`A waiver of ${check} is already waiting for IT's decision.`, 409, "already_requested")
+      ? bad(targeted ? `An exception for ${kind} ${item} is already waiting for IT's decision.` : `A waiver of ${check} is already waiting for IT's decision.`, 409, "already_requested")
       : bad(`This machine already has ${MAX_PENDING} waiver requests waiting for IT's decision.`, 409, "too_many");
   }
   await audit(env, "machine", "waiver_request.create", m.install_id, { request: row.id, check, until, ...(targeted ? { target_kind: kind, target_id: item } : {}) });
@@ -158,12 +161,20 @@ export async function decideWaiverRequest(
   const noteText = cleanLine(decisionNote, 300);
   const day = today(now);
   if (decision === "revoke") {
-    const row = await db.prepare(`UPDATE waiver_requests SET revoked_at = ?
-      WHERE id = ? AND install_id = ? AND status = 'approved' AND target_kind <> '' AND revoked_at IS NULL
-      RETURNING check_id`).bind(ts, requestId, id).first<{ check_id: string }>();
-    if (!row) return { status: 404, error: msg("err.noSuchWaiverRequest") };
-    await audit(env, who, "waiver_request.revoke", id, { ...extra, request: requestId, check: requestCheck(row.check_id) });
-    return { status: 200, detail: { request_id: requestId, status: "revoked", check: requestCheck(row.check_id) } };
+    // The machine may have asked again for a target already approved: the
+    // policy lists every approved row, so revoking ends all of them for this
+    // target, not only the one named.
+    const rows = (await db.prepare(`UPDATE waiver_requests SET revoked_at = ?1, revoked_by = ?2, revoke_note = ?3
+      WHERE install_id = ?5 AND status = 'approved' AND target_kind <> '' AND revoked_at IS NULL
+        AND (check_id, target_kind, target_id) IN (SELECT check_id, target_kind, target_id FROM waiver_requests
+          WHERE id = ?4 AND install_id = ?5 AND status = 'approved' AND target_kind <> '' AND revoked_at IS NULL)
+      RETURNING id, check_id, target_kind, target_id`).bind(ts, who.slice(0, 200), noteText, requestId, id)
+      .all<{ id: number; check_id: string; target_kind: string; target_id: string }>()).results;
+    if (rows.length === 0) return { status: 404, error: msg("err.noSuchWaiverRequest") };
+    const { check_id, target_kind, target_id } = rows[0];
+    const also = rows.map((r) => r.id).filter((n) => n !== requestId).sort((a, b) => a - b);
+    await audit(env, who, "waiver_request.revoke", id, { ...extra, request: requestId, check: requestCheck(check_id), target_kind, target_id, note: noteText, ...(also.length ? { also } : {}) });
+    return { status: 200, detail: { request_id: requestId, status: "revoked", check: requestCheck(check_id), target_kind, target_id, ...(also.length ? { also_revoked: also } : {}) } };
   }
 
   const pending = await db.prepare(`SELECT target_kind, target_id, check_id, until FROM waiver_requests
@@ -187,7 +198,7 @@ export async function decideWaiverRequest(
     if (!applied) return { status: 404, error: msg("err.noSuchWaiverRequest") };
     const target = targetDetail({ ...pending, approved_until: approvedUntil });
     await audit(env, who, "waiver_request.approve", id, { ...extra, request: requestId, ...target, note: noteText });
-    return { status: 200, detail: { request_id: requestId, status: "approved", check: requestCheck(pending.check_id), until, ...target } };
+    return { status: 200, detail: { request_id: requestId, status: "approved", check: requestCheck(pending.check_id), until: pending.until, ...target } };
   }
 
   const claimed = await db.prepare(
@@ -223,7 +234,7 @@ export async function decideWaiverRequest(
 
 export async function machineWaiverRequests(env: Env, id: string, now = new Date()): Promise<WaiverRequestRow[]> {
   return (await env.DB.prepare(
-    `SELECT id, install_id, check_id, until, reason, accept_risk, ${shownStatus(2)} AS status, created_at, decided_at, decided_by, decision_note, waiver_id, target_kind, target_id, approved_until
+    `SELECT id, install_id, check_id, until, reason, accept_risk, ${shownStatus(2)} AS status, created_at, decided_at, decided_by, decision_note, waiver_id, target_kind, target_id, approved_until, revoked_at, revoked_by, revoke_note
      FROM waiver_requests WHERE install_id = ?1 AND (
        id IN (SELECT id FROM waiver_requests WHERE install_id = ?1 ORDER BY id DESC LIMIT 50)
        OR (status = 'pending' AND until >= ?2)
@@ -245,6 +256,7 @@ export async function waiverRequestsDetail(env: Env, id: string, now = new Date(
     decided_by: r.decided_by,
     decision_note: r.decision_note,
     waiver_id: r.waiver_id,
+    ...(r.revoked_at ? { revoked_at: r.revoked_at, revoked_by: r.revoked_by, revoke_note: r.revoke_note } : {}),
     untrusted: { reason: r.reason },
   }));
 }
@@ -269,12 +281,12 @@ export function waiverRequestsSection(L: I18n, id: string, rows: WaiverRequestRo
 ${rows.map(
     (r) => html`<tr${r.status === "pending" ? "" : html` class="off"`}><td><code>${r.check_id}</code>${r.target_kind ? html`<span class="sub">${r.target_kind} · <code>${r.target_id}</code></span>` : ""}<span class="sub">${checkTitle(L, r.check_id)}</span></td><td class="nowrap">${r.approved_until ? L.day(r.approved_until) : r.target_kind && (r.status === "approved" || r.status === "revoked") ? L.t("wr.permanent") : L.day(r.until)}</td>
 <td class="wrap">${r.reason}${r.accept_risk ? html`<span class="sub">${L.t("wr.acceptedRisk")}</span>` : ""}</td><td class="nowrap">${L.when(r.created_at)}</td>
-<td>${statusPill(L, r.status)}${r.decided_at ? html`<span class="sub">${L.t("wr.decidedBy", { when: L.when(r.decided_at), who: r.decided_by ?? "?" })}</span>` : ""}${r.decision_note ? html`<span class="sub">${r.decision_note}</span>` : ""}${
+<td>${statusPill(L, r.status)}${r.decided_at ? html`<span class="sub">${L.t("wr.decidedBy", { when: L.when(r.decided_at), who: r.decided_by ?? "?" })}</span>` : ""}${r.decision_note ? html`<span class="sub">${r.decision_note}</span>` : ""}${r.revoked_at ? html`<span class="sub">${L.t("wr.revokedBy", { when: L.when(r.revoked_at), who: r.revoked_by ?? "?" })}</span>${r.revoke_note ? html`<span class="sub">${r.revoke_note}</span>` : ""}` : ""}${
       r.status === "pending"
         ? html`<div class="actions"><form method="post" action="${base}/${r.id}/approve" class="row"><label>${L.t("wr.approvalUntil")} <input type="date" name="approval_until" value="${r.until}"></label>${r.target_kind ? html`<label><input type="checkbox" name="permanent" value="1"> ${L.t("wr.permanent")}</label>` : ""}<input name="note" maxlength="300" placeholder="${L.s("wr.approveNotePlaceholder")}" aria-label="${L.s("wr.approveNotePlaceholder")}"><button class="sm">${L.t("wr.approve")}</button></form>
 <form method="post" action="${base}/${r.id}/reject" class="row"><input name="note" maxlength="300" placeholder="${L.s("wr.notePlaceholder")}" aria-label="${L.s("wr.notePlaceholder")}"><button class="sm danger">${L.t("wr.reject")}</button></form></div>`
         : r.status === "approved" && r.target_kind
-          ? html`<form method="post" action="${base}/${r.id}/revoke"><button class="sm danger">${L.t("wr.revoke")}</button></form>`
+          ? html`<form method="post" action="${base}/${r.id}/revoke" class="row"><input name="note" maxlength="300" placeholder="${L.s("wr.notePlaceholder")}" aria-label="${L.s("wr.notePlaceholder")}"><button class="sm danger">${L.t("wr.revoke")}</button></form>`
           : ""
     }</td></tr>`,
   )}</tbody></table></div></div>`;

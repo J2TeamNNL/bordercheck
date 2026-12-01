@@ -41,11 +41,16 @@ func (e BrowserException) Validate() error {
 
 // EffectiveChecks applies the exception to its specific rule. The cached
 // policy still stops honouring a dated approval on time when offline.
+//
+// An entry this build does not know (a type or a browser a later portal
+// added) or cannot read is skipped, never an error: the rest of the policy,
+// with its role changes, waivers and revocations, must still arrive. Skipping
+// only ever leaves a finding counted.
 func (p Policy) EffectiveChecks(at time.Time) Checks {
 	c := p.Checks
 	day := at.UTC().Format(DateFormat)
 	for _, e := range p.BrowserExceptions {
-		if e.Until != nil && *e.Until < day {
+		if e.Validate() != nil || (e.Until != nil && *e.Until < day) {
 			continue
 		}
 		switch e.Kind {

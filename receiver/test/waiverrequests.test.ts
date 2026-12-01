@@ -292,6 +292,37 @@ describe("browser exception requests", () => {
     expect(list.data).toContainEqual(expect.objectContaining({ request_id, status: "revoked", target_id: id }));
   });
 
+  it("asked and approved twice for one target: revoking either ends both, and keeps who and why", async () => {
+    const m = await enrolled();
+    const request = async () => (await (await ask(m.token, extension, "POST", path)).json<{ request_id: number }>()).request_id;
+    const first = await request();
+    // A second request for the same target is refused only while the first is pending.
+    const dup = await ask(m.token, extension, "POST", path);
+    expect(dup.status).toBe(409);
+    expect((await dup.json<{ message: string }>()).message).toContain(`allow-all-sites ${id}`);
+    const approve = (n: number, until: string) => decideWaiverRequest(env, "admin token", m.install_id, n, "approve", "ok", {}, new Date(), until);
+    const a = await approve(first, day(10));
+    expect(a.detail).toMatchObject({ until: extension.until, approved_until: day(10) });
+    const second = await request();
+    // Permanent: `until` stays the date asked, approved_until says the decision.
+    const b = await approve(second, "permanent");
+    expect(b.detail).toMatchObject({ until: extension.until, approved_until: null });
+    expect((await browserPolicy(m.token)).browser_exceptions).toHaveLength(2);
+
+    const r = await decideWaiverRequest(env, "ops@example.com", m.install_id, first, "revoke", "Extension was compromised");
+    expect(r.detail).toMatchObject({ request_id: first, status: "revoked", target_kind: "allow-all-sites", target_id: id, also_revoked: [second] });
+    expect((await browserPolicy(m.token)).browser_exceptions).toBeUndefined();
+    const rows = await env.DB.prepare("SELECT revoked_by, revoke_note, decided_by, decision_note FROM waiver_requests ORDER BY id").all<Record<string, string>>();
+    for (const row of rows.results) expect(row).toMatchObject({ revoked_by: "ops@example.com", revoke_note: "Extension was compromised", decided_by: "admin token", decision_note: "ok" });
+    const audit = await env.DB.prepare("SELECT detail FROM audit WHERE action = 'waiver_request.revoke'").first<string>("detail");
+    expect(JSON.parse(audit!)).toMatchObject({ request: first, target_kind: "allow-all-sites", target_id: id, note: "Extension was compromised", also: [second] });
+    // The person sees the revoker's note; the admin sees who revoked.
+    const mine = await (await ask(m.token, null, "GET")).json<{ data: { status: string; decision_note: string }[] }>();
+    for (const row of mine.data) expect(row).toMatchObject({ status: "revoked", decision_note: "Extension was compromised" });
+    expect(await (await adminGet(`/admin/machine/${m.install_id}`)).text()).toContain("Extension was compromised");
+    expect((await decideWaiverRequest(env, "ops@example.com", m.install_id, second, "revoke", "")).status).toBe(404);
+  });
+
   it("uses the admin deadline for browser exceptions and whole-check waivers", async () => {
     const m = await enrolled();
     const password = good({ check: "browser-passwords", target_kind: "allow-browser", target_id: "chrome" });

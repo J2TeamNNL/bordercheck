@@ -555,6 +555,7 @@ export const en = {
   "wr.reject": "Reject",
   "wr.notePlaceholder": "Why (optional, they see it)",
   "wr.decidedBy": "{when} by {who}",
+  "wr.revokedBy": "Revoked {when} by {who}",
   "wr.waitingNote": { one: "{n} waiver request is waiting for a decision.", other: "{n} waiver requests are waiting for a decision." },
   "wr.listTitle": "Waiver requests waiting ({n})",
   "err.noSuchMachine": "No such machine.",

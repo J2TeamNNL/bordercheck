@@ -533,6 +533,7 @@ export const vi: Catalog = {
   "wr.reject": "Từ chối",
   "wr.notePlaceholder": "Lý do (không bắt buộc, người dùng thấy được)",
   "wr.decidedBy": "{when} bởi {who}",
+  "wr.revokedBy": "Thu hồi {when} bởi {who}",
   "wr.waitingNote": "{n} yêu cầu miễn trừ đang chờ quyết định.",
   "wr.listTitle": "Yêu cầu miễn trừ đang chờ ({n})",
   "err.noSuchMachine": "Không có máy này.",

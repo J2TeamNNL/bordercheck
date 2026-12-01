@@ -532,6 +532,7 @@ export const zh: Catalog = {
   "wr.reject": "拒绝",
   "wr.notePlaceholder": "原因（可选，使用者可见）",
   "wr.decidedBy": "{when} 由 {who}",
+  "wr.revokedBy": "{when} 由 {who} 撤销",
   "wr.waitingNote": "{n} 个豁免申请等待决定。",
   "wr.listTitle": "待处理的豁免申请（{n}）",
   "err.noSuchMachine": "设备不存在。",

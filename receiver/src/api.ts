@@ -536,12 +536,12 @@ export const ROUTES: Route[] = [
     method: "POST", path: `/machines/{install_id}/waiver-requests/{request_id}/${decision}`,
     id: decision === "approve" ? "approveWaiverRequest" : decision === "reject" ? "rejectWaiverRequest" : "revokeBrowserException", tag: "machines",
     summary: decision === "approve"
-      ? "Approve a pending waiver or browser exception request. Optionally choose a new expiry date or permanent for a targeted browser exception. Delivered at the next hourly policy refresh."
-      : decision === "reject" ? "Reject a pending waiver request, with an optional note." : "Revoke an approved browser exception.",
+      ? "Approve a pending waiver or browser exception request. Optionally choose a new expiry date or permanent for a targeted browser exception. Delivered at the next hourly policy refresh. In the answer, until is the date asked and approved_until the decision (null: permanent)."
+      : decision === "reject" ? "Reject a pending waiver request, with an optional note." : "Revoke an approved browser exception: every approved request of this machine for the same target ends, the note and who revoked are kept and the person sees the note in bordercheck waiver list.",
     params: { install_id: installIdP, request_id: idP("waiver request (from getMachine's waiver_requests)") },
     body: { type: "object", properties: { note: { type: "string", maxLength: 300, description: decision === "approve" ? "Optional: the waiver's reason; shown to the person." : "Optional, shown to the person." }, ...(decision === "approve" ? { approval_until: { type: "string", description: "YYYY-MM-DD or permanent for a browser exception." } } : {}) }, additionalProperties: false },
     ok: 200, okText: decision === "approve" ? "Approved." : decision === "reject" ? "Rejected." : "Revoked.",
-    response: obj({ install_id: { type: "string" }, request_id: { type: "integer" }, status: { type: "string" }, check: { type: "string" }, until: { type: "string" }, waiver_id: { type: ["integer", "null"] }, target_kind: { type: "string" }, target_id: { type: "string" }, approved_until: { type: ["string", "null"] } }),
+    response: obj({ install_id: { type: "string" }, request_id: { type: "integer" }, status: { type: "string" }, check: { type: "string" }, until: { type: "string" }, waiver_id: { type: ["integer", "null"] }, target_kind: { type: "string" }, target_id: { type: "string" }, approved_until: { type: ["string", "null"] }, also_revoked: { type: "array", items: { type: "integer" }, description: "Revoke: other approved requests for the same target that ended with this one." } }),
     errors: [400, 401, 403, 404],
     async run(c) {
       return ok(must(await waiverRequestWrite(writer(c), c.params.install_id as string, c.params.request_id as number, decision, (c.body.note as string | undefined) ?? "", (c.body.approval_until as string | undefined) ?? "")));

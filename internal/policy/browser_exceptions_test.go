@@ -2,7 +2,6 @@ package policy
 
 import (
 	"slices"
-	"strings"
 	"testing"
 	"time"
 )
@@ -40,9 +39,22 @@ func TestEffectiveChecksBrowserExceptions(t *testing.T) {
 	}
 }
 
-func TestPolicyRejectsWildcardBrowserException(t *testing.T) {
-	_, err := Parse([]byte(`{"browser_exceptions":[{"target_kind":"allow-all-sites","target_id":"*","approved_until":null}]}`), "policy")
-	if err == nil || !strings.Contains(err.Error(), "exact Chrome extension ID") {
-		t.Fatalf("expected exact ID validation, got %v", err)
+// A portal newer than this build may send a type or a browser it does not
+// know: the policy must still load, and only what is understood applies.
+func TestUnknownBrowserExceptionsAreSkipped(t *testing.T) {
+	const target = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	p, err := Parse([]byte(`{"browser_exceptions":[
+		{"target_kind":"allow-all-sites","target_id":"*","approved_until":null},
+		{"target_kind":"allow-something-new","target_id":"x","approved_until":null},
+		{"target_kind":"allow-browser","target_id":"a-browser-from-the-future","approved_until":null},
+		{"target_kind":"allow-unpacked","target_id":"`+target+`","approved_until":"not a date"},
+		{"target_kind":"allow-unpacked","target_id":"`+target+`","approved_until":null}
+	]}`), "policy")
+	if err != nil {
+		t.Fatalf("an exception this build does not know must not refuse the policy: %v", err)
+	}
+	c := p.EffectiveChecks(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+	if len(c.Extensions.AllowAllSites) != 0 || len(c.BrowserPasswords.AllowBrowsers) != 0 || !slices.Equal(c.Extensions.AllowUnpacked, []string{target}) {
+		t.Fatalf("only the valid entry applies: %+v %+v", c.Extensions, c.BrowserPasswords)
 	}
 }
